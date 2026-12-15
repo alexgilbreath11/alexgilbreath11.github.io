@@ -68,7 +68,7 @@ function fissures(x, y, z) {
   return { sylvian, central, between };
 }
 
-export function buildCortex({ levels = 7, wave = .85, seed = 11 } = {}) {
+export function buildCortex({ levels = 7, wave = .72, seed = 11 } = {}) {
   // Grow the pattern one level coarser than the mesh that is drawn.
   const { points: dirs, faces, lastEdges } = icosphere(levels);
   const total = dirs.length / 3, coarse = total - lastEdges.length / 2;
@@ -81,7 +81,9 @@ export function buildCortex({ levels = 7, wave = .85, seed = 11 } = {}) {
   for (let e = 0; e < lastEdges.length; e += 2) {
     const a = lastEdges[e], b = lastEdges[e + 1];
     const d = (base[a * 3] - base[b * 3]) ** 2 + (base[a * 3 + 1] - base[b * 3 + 1]) ** 2 + (base[a * 3 + 2] - base[b * 3 + 2]) ** 2;
-    const w = Math.min(.16, .075 * unit / Math.max(d, 1e-9));
+    // Vary local fold spacing across the cortex.
+    const spread = 1 + .29*Math.sin(10*base[a*3]+6*base[a*3+1])*Math.cos(9*base[a*3+2]);
+    const w = Math.min(.16, .075 * spread * unit / Math.max(d, 1e-9));
     near[a * 6 + degree[a]] = b; weight[a * 6 + degree[a]++] = w; near[b * 6 + degree[b]] = a; weight[b * 6 + degree[b]++] = w;
   }
   const blur = (from, to) => {
@@ -125,7 +127,9 @@ export function buildCortex({ levels = 7, wave = .85, seed = 11 } = {}) {
     // Broad round crests, narrow valleys; the basal surface is calmer.
     const crest = Math.pow(clamp((v + .78) / 1.5, 0, 1), .42), valley = smooth(-.12, -.72, v);
     const calm = 1 - .55 * smooth(-.22, -.40, y) * smooth(.42, .2, Math.abs(x));
-    const height = (.050 * crest - .020 * valley) * calm - .060 * f.sylvian - .016 * f.central - .11 * f.between;
+    const relief = Math.sin(26*x+13*z)*Math.cos(23*y-11*x)*Math.sin(18*z-8*y);
+    const crease = Math.sin(42*x+18*y+2*Math.sin(22*z))*Math.cos(37*z-14*y);
+    const height = ((.060+.011*relief)*crest - .029*valley + .003*crease) * calm - .060 * f.sylvian - .016 * f.central - .11 * f.between;
     const k = (length + height) / length;
     position[o] = x * k; position[o + 1] = y * k; position[o + 2] = z * k;
     sulc[i] = clamp(1 - crest + .25 * valley, 0, 1);

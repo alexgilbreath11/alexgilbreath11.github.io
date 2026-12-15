@@ -88,13 +88,24 @@ const TISSUE_FRAG = `
     float glow=uLobes<.5?uGlow:dot(share,uLobeGlow),dimmed=uLobes<.5?uDim:dot(share,uLobeDim);
     float mottling=tissueNoise(vP*17.);
     float fine=tissueNoise(vP*95.);
-    float microHeight=fine*.0001;
+    // Object-space detail stays fixed to the tissue during rotation.
+    float grain=tissueNoise(vP*245.);
+    float fibers=tissueNoise(vP*vec3(47.,80.,32.)+mottling);
+    float microHeight=fine*.0016+grain*.00058+fibers*.0026;
     vec3 q0=dFdx(vViewP),q1=dFdy(vViewP),R1=cross(q1,N),R2=cross(N,q0);
     float det=dot(q0,R1);
     N=normalize(abs(det)*N-sign(det)*(dFdx(microHeight)*R1+dFdy(microHeight)*R2));
     float groove=smoothstep(.16,.92,vS);
     float ao=mix(1.,.2,groove);
-    vec3 base=tint*mix(.86,1.09,mottling);
+    vec3 base=tint*mix(.74,1.15,mottling)*mix(.89,1.1,fine);
+    base*=mix(vec3(.93,.72,.71),vec3(1.07,1.09,1.04),fibers);
+    // Narrow vessels with finer tributaries, fading in and out beneath the surface.
+    vec3 path=vP*7.5+vec3(fibers*.09,mottling*.62,fine*.06);
+    float vessel=abs(tissueNoise(path)-.5);
+    float branch=abs(tissueNoise(path*2.3+13.)-.5);
+    float trunk=(1.-smoothstep(.004,.026,vessel))*smoothstep(.28,.68,mottling);
+    float capillary=(1.-smoothstep(.002,.034,branch))*(1.-smoothstep(.02,.19,vessel));
+    base=mix(base,base*vec3(.66,.19,.23),.68*trunk+.35*capillary);
     base=mix(base,base*vec3(.62,.26,.24),groove*.8);
     // Warm wrapped diffuse approximates shallow subsurface tissue scattering.
     vec3 key=normalize(vec3(-.45,.70,.62)),fill=normalize(vec3(.72,.1,.45));
@@ -104,11 +115,11 @@ const TISSUE_FRAG = `
     color+=base*vec3(1.,.63,.55)*wrap*.15*(1.-groove*.6);
     // Broad moist highlight, with small-scale roughness variation rather than plastic glare.
     vec3 H=normalize(key+V);float NoH=max(dot(N,H),0.);
-    float roughness=mix(.29,.38,fine);float a2=pow(roughness,4.);
+    float roughness=mix(.35,.51,fine);float a2=pow(roughness,4.);
     float denom=NoH*NoH*(a2-1.)+1.;
     float distribution=a2/(3.14159*denom*denom+.0001);
     float fresnel=.028+.972*pow(1.-max(dot(H,V),0.),5.);
-    color+=vec3(1.,.91,.85)*distribution*fresnel*.46*diffuse*ao;
+    color+=vec3(1.,.91,.85)*distribution*fresnel*.35*diffuse*ao;
     float rim=pow(1.-max(dot(N,V),0.),3.);
     color+=(base*.12+vec3(.10,.13,.20)*max(0.,dot(N,normalize(vec3(.8,.3,-.5)))))*rim*(1.-groove*.8);
     color=mix(color,color*1.16+uAccent*.03,glow);
