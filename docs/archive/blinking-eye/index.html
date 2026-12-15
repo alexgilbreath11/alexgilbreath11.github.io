@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alexander Gilbreath — Portfolio</title>
+<meta name="description" content="Alexander Gilbreath's interactive portfolio. Engineering, AI, and ideas brought to life. Step inside my mind.">
+<meta property="og:title" content="Alexander Gilbreath — Portfolio"><meta property="og:description" content="Engineering, AI, and ideas brought to life. Step inside my mind."><meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23050408'/%3E%3Ctext x='12' y='46' font-size='42' fill='%23d6c6ac'%3EA%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+<main id="phase-one">
+<div id="hero">
+<div id="brain-entry" aria-label="Interactive brain" inert></div>
+<div id="stage" aria-hidden="true"></div>
+<section id="eye-entry" aria-label="Interactive eye. Move to look around; click or press Space to blink." tabindex="0" inert>
+<img src="/images/eye/brown-eye-open.png" alt="Detailed brown eye in the dark" loading="lazy"><canvas aria-hidden="true"></canvas>
+</section>
+<header><a class="monogram" href="#" aria-label="Alexander Gilbreath home">AG<span>Alexander Gilbreath</span></a><nav aria-label="Main navigation"><a id="eye-nav" href="#eye-entry">Eye ↓</a><a href="/portfolio.html#spine-main">Selected work ↗</a><a href="mailto:agilbreath@ucsd.edu">Say hello ↗</a></nav></header>
+<div class="intro"><p class="eyebrow">Engineering · Artificial intelligence · Human curiosity</p><p class="scroll-invitation">Scroll to explore</p><h1 class="sr-only">Alex Gilbreath</h1><canvas id="particle-title" aria-hidden="true"></canvas></div>
+<div class="side-note"><span>01 / THE PERSON</span><span>A little curiosity<br>goes a long way.</span></div>
+<div class="hero-bottom"><p>I build things.<br><em>Start with how I think.</em></p><button id="enter">Go into my brain <span>↓</span></button><a href="https://www.linkedin.com/in/alexander-gilbreath-250669352/" target="_blank" rel="noopener">LinkedIn ↗</a></div>
+<p id="asset-note" hidden>Studio study · portrait assets pending</p>
+<div id="portal-end" hidden><p>INSIDE MY MIND</p><p id="brain-region" aria-live="polite">Move to reveal neurons · Drag to rotate</p><a href="/portfolio.html#brain-scene">Discover the work behind each region ↗</a><button id="continue-eye">Continue to the eye ↓</button><button id="return">Back to the surface ↑</button></div>
+<div id="eye-chapter-controls" hidden><button id="back-to-brain">Back to the brain ↑</button><a href="/spine/Spine.dc.html">Continue to the spine ↓</a></div>
+</div>
+</main>
+<noscript><p>Please enable JavaScript for the interactive portrait, or <a href="/portfolio.html">view my portfolio</a>.</p></noscript>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

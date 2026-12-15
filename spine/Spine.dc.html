@@ -7,6 +7,8 @@
 <meta name="description" content="Click a vertebra to travel Alexander Gilbreath's build history end to end — Got Your Back, Disaster Classification, Acne Recognition, and a GPT built from scratch.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Crect%20width='64'%20height='64'%20rx='14'%20fill='%230b0e11'/%3E%3Ctext%20x='32'%20y='45'%20font-family='Georgia,serif'%20font-size='34'%20font-weight='700'%20text-anchor='middle'%20fill='%235980a6'%3EG%3C/text%3E%3C/svg%3E">
 <script src="./support.js"></script>
+<script>try{if(sessionStorage.getItem('pf-arrive')==='eye'){sessionStorage.removeItem('pf-arrive');document.documentElement.classList.add('pf-arrive');}}catch(e){}</script>
+<style>@keyframes pfArrive{from{opacity:0}}html.pf-arrive{background:#0b0e11}html.pf-arrive body{animation:pfArrive 1.1s ease-out both}</style>
 </head>
 <body>
 <x-dc>
@@ -17,6 +19,7 @@
   <script src="_ds/industry-148c65f4-104d-43d8-a418-63bae21b2f5b/_ds_bundle.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.150.1/build/three.min.js"></script>
   <script src="./image-slot.js"></script>
+  <script src="./anatomy.js"></script>
   <style>
     html { scroll-behavior: smooth; }
     body { overflow-x: hidden; }
@@ -61,11 +64,12 @@
 <nav class="nav" style="position:fixed; top:0; left:0; right:0; z-index:5; background: color-mix(in srgb, var(--color-bg) 68%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-bottom: 1px solid var(--color-divider);">
   <span class="nav-brand">VERTEBRA<span style="color:var(--color-accent);">.</span></span>
   <a href="../index.html">Home</a>
+  <a class="pf-eye-nav" href="../index.html#eye">Eye</a>
   <a href="#overview">Overview</a>
   <a href="#story">About</a>
   <a href="#why">Why I build</a>
   <a href="#now">Currently</a>
-  <a href="../brain/brain-portfolio.dc.html">Brain</a>
+  <a href="../index.html#brain">Brain</a>
 </nav>
 
 <aside style="position:fixed; right:2.4vw; top:50%; transform:translateY(-50%); z-index:4; display:flex; flex-direction:column; gap:12px; pointer-events:none;">
@@ -428,7 +432,7 @@ class Component extends DCLogic {
     window.addEventListener('resize', this.onResize);
     this._tries = 0;
     this._wait = setInterval(() => {
-      if (window.THREE) { clearInterval(this._wait); this.init(); }
+      if (window.THREE && window.SpineAnatomy) { clearInterval(this._wait); this.init(); }
       else if (++this._tries > 120) clearInterval(this._wait);
     }, 40);
   }
@@ -492,11 +496,12 @@ class Component extends DCLogic {
     this.renderer.toneMapping = T.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.15;
 
-    this.renderer.toneMappingExposure = 1.02;
+    this.renderer.toneMappingExposure = .92;
+    this.renderer.outputEncoding = T.sRGBEncoding;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = T.PCFSoftShadowMap;
-    this.scene.add(new T.HemisphereLight(0xf6f2e8, 0xa89f8c, 0.42));
-    const key = new T.DirectionalLight(0xfff4e4, 1.5);
+    this.scene.add(new T.HemisphereLight(0xf6f2e8, 0xa89f8c, 0.32));
+    const key = new T.DirectionalLight(0xfff4e4, 1.2);
     key.position.set(6, 8, 6);
     key.castShadow = true;
     key.shadow.mapSize.set(2048, 2048);
@@ -526,279 +531,13 @@ class Component extends DCLogic {
     this.animate();
   }
 
-  makeBoneTexture(T) {
-    const S = 512;
-    const c = document.createElement('canvas'); c.width = c.height = S;
-    const g = c.getContext('2d');
-    // near-white base so the live spineColor tint multiplies through cleanly
-    g.fillStyle = '#f3ede1'; g.fillRect(0, 0, S, S);
-    // broad mottling — soft light/dark blotches for uneven bone surface
-    for (let i = 0; i < 260; i++) {
-      const x = Math.random() * S, y = Math.random() * S, rad = 8 + Math.random() * 46;
-      const dark = Math.random() < 0.5;
-      const gr = g.createRadialGradient(x, y, 0, x, y, rad);
-      gr.addColorStop(0, dark ? 'rgba(120,96,60,0.10)' : 'rgba(255,252,244,0.12)');
-      gr.addColorStop(1, 'rgba(0,0,0,0)');
-      g.fillStyle = gr; g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill();
-    }
-    // fine porous speckle — the reddish-brown flecks of trabecular bone
-    for (let i = 0; i < 5200; i++) {
-      const x = Math.random() * S, y = Math.random() * S, rad = 0.4 + Math.random() * 1.7;
-      const r = Math.random();
-      g.fillStyle = r < 0.62 ? `rgba(140,104,64,${0.10 + Math.random() * 0.22})`
-                  : r < 0.85 ? `rgba(96,66,38,${0.10 + Math.random() * 0.2})`
-                             : `rgba(255,250,238,${0.14 + Math.random() * 0.22})`;
-      g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill();
-    }
-    const tex = new T.CanvasTexture(c);
-    tex.wrapS = tex.wrapT = T.RepeatWrapping;
-    tex.repeat.set(2, 2);
-    tex.anisotropy = 4;
-    return tex;
-  }
-
-  buildSpine(T) {
-    this.spine = new T.Group();
-    const bone = this.props.spineColor ?? '#d8c39a';
-    const opq = this.props.opacity ?? 1;
-
-    const boneTex = this.makeBoneTexture(T);
-    // matte bone with porous surface texture + subtle relief
-    this.bodyMat = new T.MeshStandardMaterial({ color: new T.Color(bone), map: boneTex, bumpMap: boneTex, bumpScale: 0.012, roughness: 0.78, metalness: 0.0, transparent: opq < 1, opacity: opq });
-    this.processMat = this.bodyMat;
-    // one material per clickable region so each can glow independently
-    this.regionMats = [0, 1, 2, 3, 4].map(() => this.bodyMat.clone());
-    this.pickMat = new T.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false });
-    // pale pink cartilage discs
-    this.discMat = new T.MeshStandardMaterial({ color: 0xe7cfd2, roughness: 0.5, metalness: 0.02, transparent: opq < 1, opacity: opq });
-    this.discMats = [this.discMat];
-    this.cordMat = new T.MeshStandardMaterial({ color: 0xe9dcc0, roughness: 0.6, metalness: 0.0 });
-    this.haloMat = new T.MeshBasicMaterial({ visible: false });
-
-    const N = 24;
-    const nodes = [];
-    for (let i = 0; i < N; i++) {
-      const t = i / (N - 1);
-      const y = 4.3 - t * 8.6;
-      const z = 0.9 * Math.sin((t * 2.05 - 0.12) * Math.PI);
-      const r = 0.30 + t * 0.34;
-      nodes.push({ y, z, r, t });
-    }
-
-    for (let i = 0; i < N; i++) {
-      const n = nodes[i];
-      const v = new T.Group();
-      v.position.set(0, n.y, n.z);
-      // tangent tilt
-      const prev = nodes[Math.max(0, i - 1)], next = nodes[Math.min(N - 1, i + 1)];
-      const dz = next.z - prev.z, dy = next.y - prev.y;
-      v.rotation.x = -Math.atan2(dz, Math.abs(dy) || 1) * 0.85;
-
-      this.curRegion = i < 7 ? 0 : i < 19 ? 1 : 2;
-      this.curMat = this.regionMats[this.curRegion];
-      this.makeVertebra(T, v, n, i);
-
-      // invisible pick proxy covering the whole vertebra incl. processes
-      const px = new T.Mesh(new T.SphereGeometry(n.r * 1.15 + 0.42, 10, 8), this.pickMat);
-      px.position.set(0, 0, -n.r * 0.55);
-      px.userData.region = this.curRegion;
-      v.add(px); this.proxies.push(px);
-
-      this.spine.add(v);
-
-      // disc to next vertebra
-      if (i < N - 1) {
-        const nx = nodes[i + 1];
-        const dm = this.discMats[i % this.discMats.length];
-        const dr = (n.r + nx.r) / 2;
-        const dprof = [[0.5,-0.5],[0.95,-0.5],[1.03,-0.32],[1.05,0],[1.03,0.32],[0.95,0.5],[0.5,0.5]]
-          .map(p => new T.Vector2(Math.max(0.002, p[0] * dr), p[1] * 0.17));
-        const disc = new T.Mesh(new T.LatheGeometry(dprof, 40), dm);
-        disc.scale.z = 0.86;
-        disc.position.set(0, (n.y + nx.y) / 2, (n.z + nx.z) / 2 + 0.05 * dr);
-        disc.rotation.x = v.rotation.x;
-        disc.castShadow = true; disc.receiveShadow = true;
-        this.spine.add(disc);
-      }
-    }
-
-    this.makeSacrum(T, nodes[N - 1]);
-
-    // spinal cord through the canal (offset behind bodies)
-    const pts = nodes.map(n => new T.Vector3(0, n.y, n.z - n.r * 0.55));
-    const curve = new T.CatmullRomCurve3(pts);
-    this.cordMesh = new T.Mesh(new T.TubeGeometry(curve, 80, 0.075, 10, false), this.cordMat);
-    this.spine.add(this.cordMesh);
-
-    this.spine.position.y = 0.95;
-    this.scene.add(this.spine);
-  }
-
-  // fused sacrum wedge + tapering coccyx, each its own clickable region
-  makeSacrum(T, last) {
-    const topY = last.y - 0.34, topZ = last.z;
-    const sMat = this.regionMats[3];
-    const sac = new T.Group();
-    sac.position.set(0, topY - 0.52, topZ + 0.20);
-    sac.rotation.x = 0.34;
-    // taller than it is wide, as a real sacrum is
-    const raw = [[0.26,-0.5],[0.80,-0.47],[1.0,-0.26],[1.0,0.18],[0.76,0.42],[0.32,0.5]];
-    const H = 1.72, RX = 0.80, RZ = 0.42;
-    const prof = raw.map(p => new T.Vector2(Math.max(0.002, p[0] * 0.95), p[1] * H));
-    // sample the lathe radius at a local y so surface details can follow the taper
-    const radAt = y => {
-      for (let k = 0; k < prof.length - 1; k++) {
-        const a = prof[k], b = prof[k + 1];
-        if (y >= a.y && y <= b.y) {
-          const f = (y - a.y) / ((b.y - a.y) || 1);
-          return a.x + f * (b.x - a.x);
-        }
-      }
-      return prof[prof.length - 1].x;
-    };
-    const wedge = new T.Mesh(new T.LatheGeometry(prof, 40), sMat);
-    wedge.scale.set(RX, 1, RZ);
-    wedge.castShadow = true; wedge.receiveShadow = true;
-    sac.add(wedge);
-    // transverse ridges marking the fused segments, with paired foramina bumps
-    for (let k = 0; k < 4; k++) {
-      const yy = 0.52 - k * 0.42;
-      const ra = radAt(yy);
-      const ridge = new T.Mesh(new T.TorusGeometry(ra * 0.95, 0.038, 8, 24), sMat);
-      // scale is applied before rotation, so swap Y/Z to land the ellipse on X/Z
-      ridge.rotation.x = Math.PI / 2; ridge.scale.set(RX, RZ, 1);
-      ridge.position.set(0, yy, 0);
-      ridge.castShadow = true; sac.add(ridge);
-      for (const s of [-1, 1]) {
-        const fo = new T.Mesh(new T.SphereGeometry(0.078, 10, 8), sMat);
-        fo.scale.set(1, 0.72, 0.4);
-        fo.position.set(s * ra * RX * 0.5, yy + 0.06, ra * RZ * 0.72);
-        sac.add(fo);
-      }
-    }
-    // alae — the wings that meet the pelvis
-    for (const s of [-1, 1]) {
-      const ala = new T.Mesh(new T.SphereGeometry(0.40, 16, 12), sMat);
-      ala.scale.set(1.05, 0.44, 0.30);
-      ala.position.set(s * 0.52, 0.50, -0.02);
-      ala.castShadow = true; ala.receiveShadow = true; sac.add(ala);
-    }
-    const sPx = new T.Mesh(new T.SphereGeometry(1.15, 10, 8), this.pickMat);
-    sPx.userData.region = 3; sac.add(sPx); this.proxies.push(sPx);
-    this.spine.add(sac);
-
-    // coccyx — four shrinking segments curving anteriorly
-    const cMat = this.regionMats[4];
-    const cx = new T.Group();
-    // articulates directly with the sacrum's lower border
-    cx.position.set(0, topY - 1.46, topZ + 0.60);
-    for (let k = 0; k < 4; k++) {
-      const rr = 0.235 - k * 0.040;
-      const seg = new T.Mesh(new T.SphereGeometry(rr, 14, 10), cMat);
-      seg.scale.set(1.1, 1.0, 0.66);
-      seg.position.set(0, -k * 0.20, 0.05 + k * 0.07);
-      seg.castShadow = true; seg.receiveShadow = true;
-      cx.add(seg);
-    }
-    this.spine.add(cx);
-  }
-
-  // deterministic per-vertebra jitter so no two bones are identical
-  jit(i, k) {
-    const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
-    return (x - Math.floor(x)) * 2 - 1;
-  }
-
-  tube(T, ptsArr, rad, seg) {
-    const curve = new T.CatmullRomCurve3(ptsArr.map(p => new T.Vector3(p[0], p[1], p[2])));
-    return new T.TubeGeometry(curve, seg || 20, rad, 12, false);
-  }
-
-  addBone(T, v, mesh, isProcess) {
-    mesh.castShadow = true; mesh.receiveShadow = true;
-    v.add(mesh);
-    if (isProcess) this.processMeshes.push(mesh);
-    return mesh;
-  }
-
-  makeVertebra(T, v, n, i) {
-    const r = n.r, t = n.t, bh = 0.32 + t * 0.16;
-    const bone = this.curMat || this.bodyMat;
-    const J = k => this.jit(i, k);
-
-    // vertebral body — waisted drum, concave sides, flared endplate rims
-    const prof = [
-      [0.52,-0.50],[0.86,-0.50],[0.99,-0.455],[1.0,-0.40],[0.90,-0.30],
-      [0.835,-0.15],[0.815,0],[0.835,0.15],[0.90,0.30],
-      [1.0,0.40],[0.99,0.455],[0.86,0.50],[0.52,0.50]
-    ];
-    const pts = prof.map(p => new T.Vector2(Math.max(0.002, p[0] * r * (1 + J(1) * 0.03)), p[1] * bh));
-    const body = this.addBone(T, v, new T.Mesh(new T.LatheGeometry(pts, 48), bone));
-    body.scale.z = 0.86; body.position.z = 0.05 * r;
-    const halo = new T.Mesh(new T.LatheGeometry(pts, 18), this.haloMat);
-    halo.scale.set(1.13, 1.03, 1.13 * 0.86); halo.position.z = body.position.z;
-    v.add(halo);
-
-    const canalR = r * 0.5, cz = -(0.5 * r + canalR * 0.6);
-
-    // pedicles — short thick struts from the body back to the lamina
-    for (const s of [-1, 1]) {
-      const ped = this.addBone(T, v, new T.Mesh(this.tube(T, [
-        [s * canalR * 0.60, 0, -0.30 * r],
-        [s * canalR * 0.86, 0.01, cz + canalR * 0.45],
-        [s * canalR * 0.92, 0.0, cz + canalR * 0.05]
-      ], r * 0.145, 12), bone));
-      ped.scale.y = 1.25;
-    }
-
-    // laminae — the two flat plates sweeping posteriorly to meet at the midline
-    for (const s of [-1, 1]) {
-      const lam = this.addBone(T, v, new T.Mesh(this.tube(T, [
-        [s * canalR * 0.92, 0, cz + canalR * 0.05],
-        [s * canalR * 0.80, -0.01, cz - canalR * 0.55],
-        [s * canalR * 0.34, -0.02, cz - canalR * 0.95],
-        [0, -0.025, cz - canalR * 1.05]
-      ], r * 0.135, 18), bone));
-      lam.scale.y = 1.5;
-    }
-
-    // articular facets — angled oval joint surfaces, superior and inferior
-    for (const s of [-1, 1]) for (const dy of [1, -1]) {
-      const fac = this.addBone(T, v, new T.Mesh(new T.SphereGeometry(r * 0.21, 18, 14), bone), true);
-      fac.scale.set(0.62, 1.05, 0.9);
-      fac.rotation.x = dy * 0.42;
-      fac.position.set(s * canalR * 0.95, dy * (bh * 0.62 + 0.02), cz + canalR * 0.05 + J(dy + 3) * 0.01);
-      // slim connecting neck up to the facet
-      const nk = this.addBone(T, v, new T.Mesh(new T.CylinderGeometry(r * 0.12, r * 0.14, bh * 0.6, 10), bone), true);
-      nk.position.set(s * canalR * 0.93, dy * bh * 0.34, cz + canalR * 0.06);
-    }
-
-    // transverse processes — tapering lateral wings that sweep back with bulbous tips
-    const tpLen = (0.40 + t * 0.16) * (1 + J(5) * 0.06);
-    for (const s of [-1, 1]) {
-      const wing = this.addBone(T, v, new T.Mesh(this.tube(T, [
-        [s * canalR * 0.85, 0.01, cz + canalR * 0.1],
-        [s * (canalR + tpLen * 0.45), 0.035, cz - canalR * 0.12],
-        [s * (canalR + tpLen), 0.05, cz - canalR * 0.42]
-      ], r * 0.135, 16), bone), true);
-      wing.scale.y = 0.82;
-      const tip = this.addBone(T, v, new T.Mesh(new T.SphereGeometry(r * 0.155, 16, 12), bone), true);
-      tip.scale.set(1.1, 0.78, 0.92);
-      tip.position.set(s * (canalR + tpLen), 0.05, cz - canalR * 0.42);
-    }
-
-    // spinous process — a thin blade curving posteriorly and downward, thickened tip
-    const spLen = (0.50 + Math.sin(Math.min(1, t * 1.1) * Math.PI) * 0.46) * (1 + J(7) * 0.07);
-    const blade = this.addBone(T, v, new T.Mesh(this.tube(T, [
-      [0, -0.03, cz - canalR * 1.0],
-      [0, -0.13 - spLen * 0.10, cz - canalR - spLen * 0.42],
-      [0, -0.26 - spLen * 0.24, cz - canalR - spLen * 0.86]
-    ], r * 0.30, 20), bone), true);
-    blade.scale.x = 0.40;
-    const spTip = this.addBone(T, v, new T.Mesh(new T.SphereGeometry(r * 0.26, 16, 12), bone), true);
-    spTip.scale.set(0.44, 0.78, 1.0);
-    spTip.position.set(0, -0.26 - spLen * 0.24, cz - canalR - spLen * 0.86);
-  }
+  makeBoneTexture(T) { return window.SpineAnatomy.makeBoneTexture.call(this, T); }
+  buildSpine(T) { return window.SpineAnatomy.buildSpine.call(this, T); }
+  makeSacrum(T, last) { return window.SpineAnatomy.makeSacrum.call(this, T, last); }
+  jit(i, k) { return window.SpineAnatomy.jit.call(this, i, k); }
+  tube(T, ptsArr, rad, seg) { return window.SpineAnatomy.tube.call(this, T, ptsArr, rad, seg); }
+  addBone(T, v, mesh, isProcess) { return window.SpineAnatomy.addBone.call(this, T, v, mesh, isProcess); }
+  makeVertebra(T, v, n, i) { return window.SpineAnatomy.makeVertebra.call(this, T, v, n, i); }
 
   animate() {
     this._raf = requestAnimationFrame(this.animate);
@@ -1060,6 +799,39 @@ class Component extends DCLogic {
     };
   }
 }
+</script>
+<!-- Back to the eye: its pupil follows the cursor, and a click flies back out of the eye's pupil on the home page. -->
+<a id="pf-eye-back" href="../index.html#eye" aria-label="Back to the eye">
+  <svg viewBox="0 0 40 24" width="34" height="20" aria-hidden="true"><path d="M2 12C7 4.5 13 1.5 20 1.5S33 4.5 38 12C33 19.5 27 22.5 20 22.5S7 19.5 2 12Z" fill="#f2efe8" stroke="#9fb8cf" stroke-width="1.2"/><g id="pf-eye-iris"><circle cx="20" cy="12" r="7.2" fill="#7a4a26"/><circle cx="20" cy="12" r="7.2" fill="none" stroke="#2b1a10" stroke-width="1"/><circle cx="20" cy="12" r="3.4" fill="#0b0e11"/><circle cx="18" cy="9.8" r="1.2" fill="#fff" opacity=".85"/></g></svg>
+  <span>Back to the eye</span>
+</a>
+<style>
+#pf-eye-back{position:fixed;left:3vw;bottom:5.4vh;z-index:5;display:flex;align-items:center;gap:12px;padding:9px 18px 9px 12px;border:1px solid rgba(89,128,166,.55);background:color-mix(in srgb,#0b0e11 82%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#cfe4f5;text-decoration:none;font-family:var(--font-heading,"Barlow Condensed",sans-serif);font-size:12px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;transition:border-color .25s,background .25s}
+#pf-eye-back:hover{border-color:#9fb8cf;background:#14181c}
+#pf-eye-back:focus-visible{outline:2px solid #9fb8cf;outline-offset:4px}
+#pf-eye-back svg{overflow:visible}
+#pf-eye-iris{transition:transform .12s ease-out}
+html.pf-leaving body{opacity:0;transition:opacity .45s ease-in}
+@media(max-width:600px){#pf-eye-back{left:14px;bottom:calc(5.4vh + 6px);padding:10px 11px;gap:0}#pf-eye-back span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}.pf-eye-nav{display:none}}
+</style>
+<script>
+(function(){
+  var link=document.getElementById('pf-eye-back'),iris=document.getElementById('pf-eye-iris');
+  if(!link||!iris)return;
+  var still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  addEventListener('pointermove',function(e){
+    if(still)return;
+    var r=link.querySelector('svg').getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),d=Math.hypot(dx,dy)||1,k=Math.min(1,d/260);
+    iris.style.transform='translate('+(dx/d*k*5.5).toFixed(2)+'px,'+(dy/d*k*3.2).toFixed(2)+'px)';
+  },{passive:true});
+  // Dim the spine first, so the eye's arrival reads as one move.
+  link.addEventListener('click',function(e){
+    if(still||e.metaKey||e.ctrlKey||e.shiftKey||e.button!==0)return;
+    e.preventDefault();document.documentElement.classList.add('pf-leaving');
+    setTimeout(function(){location.href=link.href;},430);
+  });
+  addEventListener('pageshow',function(e){if(e.persisted)document.documentElement.classList.remove('pf-leaving');});
+})();
 </script>
 </body>
 </html>

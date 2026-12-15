@@ -1,4 +1,6 @@
 import * as THREE from 'https://unpkg.com/three@0.184.0/build/three.module.js';
+import {NeuralReveal,revealGLSL} from './neural-reveal.js';
+import {buildCortex} from './cortex.js';
 
 /* ---------- 3D value noise (gradient/Perlin) ---------- */
 const P = new Uint8Array(512);
@@ -31,76 +33,18 @@ function noise(x, y, z) {
     lerp(v, lerp(u, grad(P[AA + 1], x, y, z - 1), grad(P[BA + 1], x - 1, y, z - 1)),
       lerp(u, grad(P[AB + 1], x, y - 1, z - 1), grad(P[BB + 1], x - 1, y - 1, z - 1))));
 }
-/* ridged fbm — rounded ridges with narrow deep grooves = gyri / sulci */
-function ridged(x, y, z, oct = 3) {
-  let amp = 1, freq = 1, sum = 0, norm = 0;
-  for (let i = 0; i < oct; i++) {
-    const n = 1 - Math.abs(noise(x * freq, y * freq, z * freq)) * 2.1;
-    sum += Math.max(0, n) * amp; norm += amp; amp *= 0.5; freq *= 2.07;
-  }
-  return sum / norm;
-}
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const smooth = (e0, e1, x) => { const t = clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); };
 
 /* ---------- anatomy ---------- */
 const REGIONS = [
-  { id: 'frontal', label: 'Frontal lobe', anchor: [0.52, 0.26, 0.66], core: '#d6b3a8' },
-  { id: 'parietal', label: 'Parietal lobe', anchor: [0.40, 0.60, -0.14], core: '#cfaaa0' },
-  { id: 'temporal', label: 'Temporal lobe', anchor: [0.66, -0.34, 0.10], core: '#c39a92' },
-  { id: 'occipital', label: 'Occipital lobe', anchor: [0.34, 0.16, -0.86], core: '#bb9690' },
-  { id: 'cerebellum', label: 'Cerebellum', anchor: [0.24, -0.44, -0.86], core: '#b28c84' }
+  { id: 'frontal', label: 'Frontal lobe', anchor: [0.52, 0.26, 0.66], core: '#e0aa9b' },
+  { id: 'parietal', label: 'Parietal lobe', anchor: [0.40, 0.60, -0.14], core: '#d9a192' },
+  { id: 'temporal', label: 'Temporal lobe', anchor: [0.66, -0.34, 0.10], core: '#cf9486' },
+  { id: 'occipital', label: 'Occipital lobe', anchor: [0.34, 0.16, -0.86], core: '#cd9385' },
+  { id: 'cerebellum', label: 'Cerebellum', anchor: [0.24, -0.44, -0.86], core: '#af7663' }
 ];
 const RINDEX = {}; REGIONS.forEach((r, i) => (RINDEX[r.id] = i));
-
-/* cerebrum surface: direction on unit sphere -> sculpted, gyrified point.
-   returns { p, sulc } where sulc is 0 on a gyral crest, 1 in a sulcal groove */
-function cerebrum(d) {
-  const f = Math.max(d.z, 0), b = Math.max(-d.z, 0);
-  let sx = 0.74, sy = 0.66, sz = 1.0;
-  sx *= 1 - 0.26 * f * f; sy *= 1 - 0.14 * f * f;
-  sx *= 1 - 0.30 * b * b; sy *= 1 - 0.26 * b * b;
-  if (d.y < 0) sy *= 0.70;
-  let x = d.x * sx, y = d.y * sy, z = d.z * sz;
-  // temporal lobe: lateral-inferior bulge, mid-anterior
-  const t = Math.exp(-(Math.pow((Math.abs(x) - 0.58) / 0.40, 2) + Math.pow((y + 0.28) / 0.34, 2) + Math.pow((z - 0.02) / 0.70, 2)));
-  x += Math.sign(x) * 0.16 * t; y -= 0.19 * t;
-  // underside rises under the frontal pole and under the occipital (where the cerebellum sits)
-  const fu = smooth(0.30, 0.95, z) * smooth(0.02, -0.42, y);
-  y += 0.20 * fu;
-  const ou = smooth(-0.40, -0.95, z) * smooth(0.02, -0.40, y);
-  y += 0.17 * ou;
-  // pre-occipital / temporal-pole notch
-  const notch = Math.exp(-(Math.pow((z - 0.40) / 0.13, 2) + Math.pow((y + 0.34) / 0.16, 2)));
-  y += 0.09 * notch;
-  // occipital pole pulled back and down a touch
-  z -= 0.06 * b * b; y -= 0.05 * b * b;
-
-  const len = Math.hypot(x, y, z);
-  // gyri: rounded crests along the zero-contours of a smooth field, narrow sulci between
-  // gyri: wandering ridges — sinusoidal bands whose phase is warped by noise
-  const w1 = noise(x * 1.9 + 3, y * 1.1 - 2, z * 1.9 + 5);
-  const w2 = noise(x * 4.1 - 6, y * 2.4 + 8, z * 4.1 - 1);
-  const w3 = noise(x * 8.0 + 2, y * 5.0 + 1, z * 8.0 + 4);
-  const ph1 = y * 30.0 + 13.0 * w1 + 6.0 * w2 + 2.2 * w3;
-  const ph2 = (0.5 * y + 0.86 * z) * 26.0 + 11.0 * noise(x * 2.3 - 4, y * 1.5 + 6, z * 2.3 - 7) + 5.0 * w2;
-  const band = 0.62 * Math.sin(ph1) + 0.62 * Math.sin(ph2);
-  const ridge = smooth(-0.40, 0.55, band);
-  const groove = 1 - ridge;
-  let disp = 0.055 * Math.pow(ridge, 0.7);
-  // lateral (Sylvian) fissure — runs up and back on the lateral face
-  const lat = smooth(0.30, 0.62, Math.abs(x));
-  const line = -0.07 - 0.20 * z;
-  disp -= 0.105 * lat * Math.exp(-Math.pow((y - line) / 0.060, 2)) * smooth(-0.75, -0.5, z) * (1 - smooth(0.62, 0.86, z));
-  // central sulcus — a deeper oblique groove over the vertex
-  const cs = Math.exp(-Math.pow((z - 0.30 + 0.42 * Math.abs(x)) / 0.055, 2)) * smooth(-0.1, 0.35, y);
-  disp -= 0.045 * cs;
-  // interhemispheric fissure
-  disp -= 0.13 * Math.exp(-Math.pow(x / 0.05, 2)) * smooth(-0.55, 0.1, y);
-
-  const k = (len + disp) / len;
-  return { p: new THREE.Vector3(x * k, y * k, z * k), sulc: groove };
-}
 
 function regionOf(c) {
   const j = 0.055 * noise(c.x * 2.3, c.y * 2.3, c.z * 2.3);
@@ -111,101 +55,70 @@ function regionOf(c) {
   return 'temporal';
 }
 
-const XRAY_VERT = `
+const TISSUE_VERT = `
   attribute float aSulc;
-  varying vec3 vN; varying vec3 vV; varying float vS; varying vec3 vP;
+  varying vec3 vN; varying vec3 vV; varying float vS; varying vec3 vP; varying vec3 vViewP;
   void main(){
     vec4 mv = modelViewMatrix * vec4(position,1.0);
     vN = normalize(normalMatrix * normal);
     vV = normalize(-mv.xyz);
-    vS = aSulc; vP = position;
+    vS = aSulc; vP = position; vViewP=mv.xyz;
     gl_Position = projectionMatrix * mv;
   }`;
-const XRAY_FRAG = `
-  uniform vec3 uBase; uniform vec3 uAccent; uniform float uGlow; uniform float uBoost; uniform float uDim;
-  uniform vec3 cF; uniform vec3 cP; uniform vec3 cT; uniform vec3 cO;
-  uniform float uLobes; uniform float uLobeId;
-  varying vec3 vN; varying vec3 vV; varying float vS; varying vec3 vP;
+const TISSUE_FRAG = `
+  ${revealGLSL}
+  uniform vec3 uBase,uAccent,cF,cP,cT,cO;
+  uniform vec4 uLobeGlow,uLobeDim;
+  uniform float uGlow,uBoost,uDim,uDimTo,uLobes;
+  varying vec3 vN,vV,vP,vViewP; varying float vS;
+  float hash(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}
+  float tissueNoise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+    return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
+    mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}
   void main(){
-    vec3 N = normalize(vN), V = normalize(vV);
-    // smooth lobe fields, so the boundaries read as soft anatomical borders
-    float wob = 0.035 * sin(vP.y * 7.0 + vP.x * 5.0);
-    float aT = (1.0 - smoothstep(-0.20, -0.12, vP.y + wob)) * smoothstep(-0.48, -0.40, vP.z) * smoothstep(0.16, 0.24, abs(vP.x));
-    float wF = smoothstep(0.26, 0.33, vP.z + wob);
-    float wO = (1.0 - smoothstep(-0.50, -0.42, vP.z + wob));
-    float aF = wF * (1.0 - aT);
-    float aO = wO * (1.0 - aT) * (1.0 - wF);
-    float aP = max(0.0, 1.0 - aT - aF - aO);
-    vec3 lobe = (cF*aF + cP*aP + cT*aT + cO*aO) / max(0.0001, aF + aP + aT + aO);
-    vec3 tint = mix(uBase, lobe, uLobes);
-    float own = uLobes < 0.5 ? 1.0
-      : (uLobeId < 0.5 ? aF : uLobeId < 1.5 ? aP : uLobeId < 2.5 ? aT : aO);
-
-    vec3 L1 = normalize(vec3(-0.42, 0.78, 0.55));
-    vec3 L2 = normalize(vec3(0.72, -0.10, 0.42));
-    vec3 L3 = normalize(vec3(0.15, 0.35, -0.90));
-    float d1 = max(dot(N, L1), 0.0);
-    float d2 = max(dot(N, L2), 0.0);
-    float d3 = max(dot(N, L3), 0.0);
-    float groove = smoothstep(0.25, 0.95, vS);
-    float ao = mix(1.0, 0.62, groove);
-    vec3 base = mix(tint, tint * 0.64, groove);
-    vec3 col = base * (0.34 + 0.60*d1 + 0.30*d2 + 0.16*d3) * ao;
-    vec3 H = normalize(L1 + V);
-    col += vec3(1.0) * pow(max(dot(N, H), 0.0), 22.0) * 0.10 * ao;
-    float fres = pow(1.0 - max(dot(N, V), 0.0), 3.0);
-    float g = uGlow * own;
-    col += uAccent * fres * (0.06 + 0.28*g);
-    col = mix(col, mix(col, uAccent, 0.30) * 1.40, g);
-    col *= 1.0 + 0.10*uBoost;
-    col *= 1.0 - 0.42*uDim*own;
-    col = col / (col + 0.82) * 1.62;
-    gl_FragColor = vec4(col, 1.0);
-  }`;
-
-/* boundary edges of a triangle soup — the seams where one lobe meets the next */
-function seamEdges(arr) {
-  const cnt = new Map();
-  const q = n => { const r = Math.round(n * 1e4); return (r === 0 ? 0 : r).toString(); };
-  const key = (x, y, z) => q(x) + '_' + q(y) + '_' + q(z);
-  for (let i = 0; i < arr.length; i += 9) {
-    const t = [[arr[i], arr[i + 1], arr[i + 2]], [arr[i + 3], arr[i + 4], arr[i + 5]], [arr[i + 6], arr[i + 7], arr[i + 8]]];
-    for (let e = 0; e < 3; e++) {
-      const A = t[e], B = t[(e + 1) % 3];
-      const ka = key(A[0], A[1], A[2]), kb = key(B[0], B[1], B[2]);
-      const k = ka < kb ? ka + '|' + kb : kb + '|' + ka;
-      const rec = cnt.get(k);
-      if (rec) rec.n++; else cnt.set(k, { n: 1, A, B });
-    }
-  }
-  const out = [];
-  for (const r of cnt.values()) if (r.n === 1) out.push(r.A[0], r.A[1], r.A[2], r.B[0], r.B[1], r.B[2]);
-  return out;
-}
-
-const SPARK_VERT = `
-  attribute float aSeed; attribute float aRegion;
-  uniform float uTime; uniform float uActive; uniform float uSize;
-  varying float vHot;
-  void main(){
-    vec3 p = position;
-    p.x += sin(uTime*0.7 + aSeed*17.0)*0.012;
-    p.y += cos(uTime*0.6 + aSeed*23.0)*0.012;
-    vec4 mv = modelViewMatrix * vec4(p,1.0);
-    float tw = pow(sin(uTime*1.9 + aSeed*31.0)*0.5+0.5, 3.0);
-    float hot = (abs(aRegion - uActive) < 0.5) ? 1.0 : 0.0;
-    vHot = mix(0.22 + 0.60*tw, 0.55 + 0.45*tw, hot) * mix(0.26, 1.0, hot);
-    gl_PointSize = uSize * (1.1 + 2.2*tw + 2.0*hot) * (1.0 / -mv.z);
-    gl_Position = projectionMatrix * mv;
-  }`;
-const SPARK_FRAG = `
-  uniform vec3 uColor; uniform vec3 uHotColor; varying float vHot;
-  void main(){
-    float d = length(gl_PointCoord - 0.5);
-    float a = smoothstep(0.5, 0.0, d);
-    a *= a;
-    vec3 c = mix(uColor, uHotColor, clamp(vHot*1.1-0.35, 0.0, 1.0));
-    gl_FragColor = vec4(c, a * vHot * 0.75);
+    vec3 N=normalize(vN),V=normalize(vV);
+    float wob=.035*sin(vP.y*7.+vP.x*5.);
+    float aT=(1.-smoothstep(-.20,-.12,vP.y+wob))*smoothstep(-.48,-.40,vP.z)*smoothstep(.16,.24,abs(vP.x));
+    float wF=smoothstep(.26,.33,vP.z+wob),wO=1.-smoothstep(-.50,-.42,vP.z+wob);
+    float aF=wF*(1.-aT),aO=wO*(1.-aT)*(1.-wF),aP=max(0.,1.-aT-aF-aO);
+    vec3 lobe=(cF*aF+cP*aP+cT*aT+cO*aO)/max(.0001,aF+aP+aT+aO);
+    vec3 tint=mix(uBase,lobe,uLobes);
+    // Blend by position rather than by mesh, so the edge of a chosen lobe is soft.
+    vec4 share=vec4(aF,aP,aT,aO)/max(.0001,aF+aP+aT+aO);
+    float glow=uLobes<.5?uGlow:dot(share,uLobeGlow),dimmed=uLobes<.5?uDim:dot(share,uLobeDim);
+    float mottling=tissueNoise(vP*17.);
+    float fine=tissueNoise(vP*95.);
+    float microHeight=fine*.0001;
+    vec3 q0=dFdx(vViewP),q1=dFdy(vViewP),R1=cross(q1,N),R2=cross(N,q0);
+    float det=dot(q0,R1);
+    N=normalize(abs(det)*N-sign(det)*(dFdx(microHeight)*R1+dFdy(microHeight)*R2));
+    float groove=smoothstep(.16,.92,vS);
+    float ao=mix(1.,.2,groove);
+    vec3 base=tint*mix(.86,1.09,mottling);
+    base=mix(base,base*vec3(.62,.26,.24),groove*.8);
+    // Warm wrapped diffuse approximates shallow subsurface tissue scattering.
+    vec3 key=normalize(vec3(-.45,.70,.62)),fill=normalize(vec3(.72,.1,.45));
+    float diffuse=max(dot(N,key),0.);
+    float wrap=pow(max(0.,(dot(N,key)+.45)/1.45),2.);
+    vec3 color=base*(.13+.78*diffuse+.15*max(dot(N,fill),0.))*ao;
+    color+=base*vec3(1.,.63,.55)*wrap*.15*(1.-groove*.6);
+    // Broad moist highlight, with small-scale roughness variation rather than plastic glare.
+    vec3 H=normalize(key+V);float NoH=max(dot(N,H),0.);
+    float roughness=mix(.29,.38,fine);float a2=pow(roughness,4.);
+    float denom=NoH*NoH*(a2-1.)+1.;
+    float distribution=a2/(3.14159*denom*denom+.0001);
+    float fresnel=.028+.972*pow(1.-max(dot(H,V),0.),5.);
+    color+=vec3(1.,.91,.85)*distribution*fresnel*.46*diffuse*ao;
+    float rim=pow(1.-max(dot(N,V),0.),3.);
+    color+=(base*.12+vec3(.10,.13,.20)*max(0.,dot(N,normalize(vec3(.8,.3,-.5)))))*rim*(1.-groove*.8);
+    color=mix(color,color*1.16+uAccent*.03,glow);
+    color*=1.+.04*uBoost;color*=1.-uDimTo*dimmed;
+    float reveal=revealMask();
+    // the network lies on the cortex, so the tissue only dims a little beneath it
+    color=mix(color,color*.5,reveal*.8);
+    gl_FragColor=vec4(color,1.);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }`;
 
 class BrainStage extends HTMLElement {
@@ -215,6 +128,8 @@ class BrainStage extends HTMLElement {
     this.style.inset = '0'; this.style.width = '100%'; this.style.height = '100%';
     this._paused = false; this._hover = null; this._selected = null;
     this._spin = 0.16; this._spinNow = 0.16; this._boost = 0; this._mx = 0; this._my = 0;
+    this._lastMotion=-Infinity;this._reveal=0;this._motionPoint=null;
+    this._reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
     this._init();
   }
 
@@ -224,10 +139,14 @@ class BrainStage extends HTMLElement {
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.setSize(w, h);
     renderer.setClearAlpha(0);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
     Object.assign(renderer.domElement.style, { position: 'absolute', inset: '0', width: '100%', height: '100%' });
     this.appendChild(renderer.domElement);
 
     const scene = this._scene = new THREE.Scene();
+    scene.add(new THREE.HemisphereLight(0xffe9db, 0x30252b, 1.2));
+    const tissueKey = new THREE.DirectionalLight(0xffeee2, 2.1);tissueKey.position.set(-3,5,4);scene.add(tissueKey);
     const cam = this._cam = new THREE.PerspectiveCamera(32, w / h, 0.1, 40);
     cam.position.set(0.15, 0.16, 3.9);
     cam.lookAt(0, -0.03, 0);
@@ -237,62 +156,47 @@ class BrainStage extends HTMLElement {
     root.add(brain); scene.add(root);
     root.rotation.set(-0.06, -1.32, 0);
 
-    const edge = new THREE.Color('#cfe4f5');
+    this._dimTo = { value: 0.05 };
+    this._lobeGlow = { value: new THREE.Vector4() }; this._lobeDim = { value: new THREE.Vector4() };
     const CORES = {};
     REGIONS.forEach(r => (CORES[r.id] = r.core));
     CORES.stem = '#b89989';
     const FILLS = { frontal: 0.17, parietal: 0.145, temporal: 0.115, occipital: 0.09, cerebellum: 0.09 };
+    this._revealUniforms={uReveal:{value:0},uRevealPointer:{value:new THREE.Vector2(-10000,-10000)},uRevealResolution:{value:new THREE.Vector2(w,h)}};
     const mkMat = (lobeId = -1, baseHex = '#5980a6') => new THREE.ShaderMaterial({
       uniforms: {
+        ...this._revealUniforms,
         uBase: { value: new THREE.Color(baseHex) }, uAccent: { value: new THREE.Color('#9dc2e0') },
-        uGlow: { value: 0 }, uBoost: { value: 0 }, uDim: { value: 0 },
+        uGlow: { value: 0 }, uBoost: { value: 0 }, uDim: { value: 0 }, uDimTo: this._dimTo, uLobeGlow: this._lobeGlow, uLobeDim: this._lobeDim,
         cF: { value: new THREE.Color(CORES.frontal) }, cP: { value: new THREE.Color(CORES.parietal) },
         cT: { value: new THREE.Color(CORES.temporal) }, cO: { value: new THREE.Color(CORES.occipital) },
-        uLobes: { value: lobeId >= 0 ? 1 : 0 }, uLobeId: { value: Math.max(0, lobeId) }
+        uLobes: { value: lobeId >= 0 ? 1 : 0 }
       },
-      vertexShader: XRAY_VERT, fragmentShader: XRAY_FRAG,
+      vertexShader: TISSUE_VERT, fragmentShader: TISSUE_FRAG,
       side: THREE.FrontSide, transparent: false, depthWrite: true
     });
 
     /* ---- cerebrum, split into anatomical regions ---- */
-    const sphere = new THREE.SphereGeometry(1, 340, 230);
-    const sp = sphere.attributes.position;
-    const sulc = new Float32Array(sp.count);
-    const v = new THREE.Vector3();
-    for (let i = 0; i < sp.count; i++) {
-      v.set(sp.getX(i), sp.getY(i), sp.getZ(i)).normalize();
-      const q = cerebrum(v);
-      sp.setXYZ(i, q.p.x, q.p.y, q.p.z);
-      sulc[i] = q.sulc;
-    }
-    sphere.setAttribute('aSulc', new THREE.Float32BufferAttribute(sulc, 1));
-    sphere.computeVertexNormals();
-    const tri = sphere.toNonIndexed();
-    const tp = tri.attributes.position, tn = tri.attributes.normal, ts = tri.attributes.aSulc;
-    const buckets = {}; REGIONS.forEach(r => (buckets[r.id] = { p: [], n: [], s: [] }));
-    const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), ctr = new THREE.Vector3();
-    for (let i = 0; i < tp.count; i += 3) {
-      a.fromBufferAttribute(tp, i); b.fromBufferAttribute(tp, i + 1); c.fromBufferAttribute(tp, i + 2);
-      ctr.copy(a).add(b).add(c).multiplyScalar(1 / 3);
-      const bk = buckets[regionOf(ctr)];
-      for (let k = 0; k < 3; k++) {
-        bk.p.push(tp.getX(i + k), tp.getY(i + k), tp.getZ(i + k));
-        bk.n.push(tn.getX(i + k), tn.getY(i + k), tn.getZ(i + k));
-        bk.s.push(ts.getX(i + k));
-      }
+    const { geometry: cortex, surface: cerebrum } = buildCortex();
+    const v = new THREE.Vector3(), ctr = new THREE.Vector3();
+    // One shared set of vertices; each lobe only owns its triangles, so no seams open between them.
+    const cp = cortex.attributes.position, faces = cortex.index.array;
+    const buckets = {}; REGIONS.forEach(r => (buckets[r.id] = []));
+    for (let i = 0; i < faces.length; i += 3) {
+      ctr.set(0, 0, 0);
+      for (let k = 0; k < 3; k++) ctr.add(v.fromBufferAttribute(cp, faces[i + k]));
+      buckets[regionOf(ctr.multiplyScalar(1 / 3))].push(faces[i], faces[i + 1], faces[i + 2]);
     }
     this._regionMeshes = {};
     for (const r of REGIONS) {
-      const bk = buckets[r.id]; if (!bk.p.length) continue;
+      const own = buckets[r.id]; if (!own.length) continue;
       const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(bk.p, 3));
-      g.setAttribute('normal', new THREE.Float32BufferAttribute(bk.n, 3));
-      g.setAttribute('aSulc', new THREE.Float32BufferAttribute(bk.s, 1));
+      for (const name of ['position', 'normal', 'aSulc']) g.setAttribute(name, cortex.attributes[name]);
+      g.setIndex(own);
       const m = new THREE.Mesh(g, mkMat(['frontal', 'parietal', 'temporal', 'occipital'].indexOf(r.id)));
       m.name = r.id; m.userData.region = r.id;
       brain.add(m); this._regionMeshes[r.id] = [m];
     }
-    sphere.dispose();
 
     /* ---- cerebellum: foliated ellipsoid ---- */
     const cb = new THREE.SphereGeometry(1, 180, 130);
@@ -300,11 +204,12 @@ class BrainStage extends HTMLElement {
     const cbs = new Float32Array(cbp.count);
     for (let i = 0; i < cbp.count; i++) {
       v.set(cbp.getX(i), cbp.getY(i), cbp.getZ(i)).normalize();
-      let x = v.x * 0.32, y = v.y * 0.195, z = v.z * 0.255;
+      let x = v.x * 0.39, y = v.y * 0.22, z = v.z * 0.29;
       const len = Math.hypot(x, y, z);
       // horizontal foliation + vermis groove at the midline
-      const fl = clamp(Math.abs(noise(x * 9, y * 52, z * 9)) * 1.5, 0, 1);
-      let disp = 0.017 * (1 - fl);
+      const phase = y * 180 + 3.2 * noise(x * 8, y * 5, z * 8);
+      const fl = 1 - Math.pow(0.5 + 0.5 * Math.cos(phase), 0.45);
+      let disp = 0.012 * (1 - fl) - 0.006 * fl;
       disp -= 0.022 * Math.exp(-Math.pow(x / 0.028, 2));
       const k = (len + disp) / len;
       cbp.setXYZ(i, x * k, y * k, z * k);
@@ -313,7 +218,7 @@ class BrainStage extends HTMLElement {
     cb.setAttribute('aSulc', new THREE.Float32BufferAttribute(cbs, 1));
     cb.computeVertexNormals();
     const cbMesh = new THREE.Mesh(cb, mkMat(-1, CORES.cerebellum));
-    cbMesh.position.set(0, -0.34, -0.66); cbMesh.rotation.x = 0.24;
+    cbMesh.position.set(0, -0.42, -0.58); cbMesh.rotation.x = 0.24;
     cbMesh.name = 'cerebellum'; cbMesh.userData.region = 'cerebellum';
     brain.add(cbMesh);
     this._regionMeshes.cerebellum = (this._regionMeshes.cerebellum || []).concat(cbMesh);
@@ -327,44 +232,19 @@ class BrainStage extends HTMLElement {
     brain.add(pons, med);
     this._stemMat = stemMat;
 
-    /* ---- synapse sparks inside the volume ---- */
-    const N = 620, pos = new Float32Array(N * 3), seed = new Float32Array(N), reg = new Float32Array(N);
-    let n = 0, guard = 0;
-    while (n < N && guard++ < N * 40) {
-      const d = new THREE.Vector3(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1);
-      if (d.length() > 1) continue;
-      const dir = d.clone().normalize();
-      const hull = cerebrum(dir).p;
-      const t = 0.30 + Math.pow(Math.random(), 0.8) * 0.55;
-      const p = hull.multiplyScalar(t);
-      pos[n * 3] = p.x; pos[n * 3 + 1] = p.y; pos[n * 3 + 2] = p.z;
-      seed[n] = Math.random();
-      reg[n] = RINDEX[regionOf(hull.clone().multiplyScalar(1 / t))];
-      n++;
-    }
-    const sg = new THREE.BufferGeometry();
-    sg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    sg.setAttribute('aSeed', new THREE.Float32BufferAttribute(seed, 1));
-    sg.setAttribute('aRegion', new THREE.Float32BufferAttribute(reg, 1));
-    this._sparkMat = new THREE.ShaderMaterial({
-      uniforms: {
-        uTime: { value: 0 }, uActive: { value: -1 }, uSize: { value: 20 * Math.min(devicePixelRatio, 2) },
-        uColor: { value: new THREE.Color('#9dc2e0') }, uHotColor: { value: new THREE.Color('#ffffff') }
-      },
-      vertexShader: SPARK_VERT, fragmentShader: SPARK_FRAG,
-      transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: true
-    });
-    brain.add(new THREE.Points(sg, this._sparkMat));
+    this._neuralReveal=new NeuralReveal(brain,this._revealUniforms,cerebrum);
 
     /* ---- interaction ---- */
     this._ray = new THREE.Raycaster();
     this._ndc = new THREE.Vector2(-2, -2);
     this._pick = Object.values(this._regionMeshes).flat();
     this._onMove = e => {
+      if(this._motionPoint&&Math.hypot(e.clientX-this._motionPoint.x,e.clientY-this._motionPoint.y)>.5)this._lastMotion=performance.now();
+      this._motionPoint={x:e.clientX,y:e.clientY};
       if (this._dragging) {
         const dx = e.clientX - this._lastX, dy = e.clientY - this._lastY;
         this._dragDistance += Math.abs(dx) + Math.abs(dy);
-        this._root.rotation.y += dx * 0.006;
+        this._aim = undefined; this._root.rotation.y += dx * 0.006;
         this._tilt = clamp((this._tilt || 0) + dy * 0.004, -0.65, 0.65);
         this._lastX = e.clientX; this._lastY = e.clientY;
       }
@@ -374,7 +254,7 @@ class BrainStage extends HTMLElement {
       this._my = (e.clientY - r.top) / r.height - 0.5;
       this._cx = e.clientX; this._cy = e.clientY;
     };
-    this._onLeave = () => { this._ndc.set(-2, -2); this._mx = this._my = 0; this._setHover(null); };
+    this._onLeave = () => { this._lastMotion=-Infinity;this._motionPoint=null;this._ndc.set(-2, -2); this._mx = this._my = 0; this._setHover(null); };
     this._onClick = e => {
       if (this._dragDistance > 5) return;
       this._onMove(e);
@@ -403,15 +283,16 @@ class BrainStage extends HTMLElement {
     this._resize();
     const controls = document.createElement('nav');
     controls.className = 'brain-controls';
+    controls.dataset.keepout = '';
     controls.setAttribute('aria-label', 'Explore brain regions');
     for (const region of REGIONS) {
       const button = document.createElement('button');
-      button.type = 'button'; button.textContent = region.label.replace(' lobe', '');
+      button.type = 'button'; button.textContent = region.label.replace(' lobe', ''); button.dataset.region = region.id;
       button.addEventListener('click', e => { e.stopPropagation(); this.selectRegion(region.id); });
       controls.appendChild(button);
     }
     const motion = document.createElement('button');
-    motion.type = 'button'; motion.textContent = 'Pause rotation';
+    motion.type = 'button'; motion.className = 'motion'; motion.textContent = 'Pause rotation';
     motion.addEventListener('click', e => {
       e.stopPropagation(); this._motionPaused = !this._motionPaused;
       motion.textContent = this._motionPaused ? 'Resume rotation' : 'Pause rotation';
@@ -430,7 +311,7 @@ class BrainStage extends HTMLElement {
     this._clock = new THREE.Clock();
     this._loop = () => {
       this._raf = requestAnimationFrame(this._loop);
-      if (this._visible) this._frame();
+      if (this._visible && this.renderingEnabled !== false && !this.drivenExternally) this._frame();
     };
     this._loop();
   }
@@ -441,8 +322,11 @@ class BrainStage extends HTMLElement {
     this._cam.aspect = w / h; this._cam.updateProjectionMatrix();
     const s = Math.min(1, Math.max(0.62, w / 1200));
     this._root.scale.setScalar(Math.min(1, w / h * 1.12));
-    this._sparkMat.uniforms.uSize.value = 20 * Math.min(devicePixelRatio, 2) * s;
+    this._renderer.getDrawingBufferSize(this._revealUniforms.uRevealResolution.value);
   }
+
+  /** The region being shown: pointed at in the list, else chosen, else under the pointer. */
+  _focused() { return this.preview || this._selected || this._hover; }
 
   _setHover(id) {
     if (this._hover === id) return;
@@ -478,7 +362,7 @@ class BrainStage extends HTMLElement {
       text.textContent = r.label.toUpperCase();
       g.append(line, dot, plate, text);
       svg.appendChild(g);
-      return { r, g, line, dot, plate, text, o: 0, w: r.label.length * 8.2 + 10 };
+      return { r, g, line, dot, plate, text, o: 0, w: r.label.length * 8.2 + 10, k: 0 };
     });
   }
 
@@ -493,8 +377,8 @@ class BrainStage extends HTMLElement {
         const r = n.getBoundingClientRect();
         return { x0: r.left - host.left - 8, x1: r.right - host.left + 8, y0: r.top - host.top - 8, y1: r.bottom - host.top + 8 };
       });
-      // page chrome: name block, nav, figure caption, readout
-      this._ko.push(
+      // page chrome: name block, nav, figure caption, readout (a host that frames the brain marks its own)
+      if (!this.framing) this._ko.push(
         { x0: 0, x1: w * 0.30, y0: 0, y1: h * 0.40 },
         { x0: w * 0.60, x1: w, y0: 0, y1: h * 0.16 },
         { x0: 0, x1: w * 0.30, y0: h - 44, y1: h },
@@ -506,10 +390,15 @@ class BrainStage extends HTMLElement {
 
   _updateLabels(dt) {
     if (!this._labels) return;
+    // Too narrow for labels beside the brain; the region buttons name them instead.
+    this._svg.style.display = this.framing && this.clientWidth < 700 ? 'none' : '';
+    if (this._svg.style.display) return;
     const w = this.clientWidth, h = this.clientHeight;
+    // Labels grow with big screens, in step with the page's own type (1440 × 900 is 1×).
+    const k = Math.min(2.2, Math.max(1, Math.min(innerWidth / 1440, innerHeight / 900)));
     const camPos = this._cam.position;
     const p = new THREE.Vector3(), nrm = new THREE.Vector3();
-    const active = this._selected || this._hover;
+    const active = this._focused();
     for (const L of this._labels) {
       p.set(L.r.anchor[0], L.r.anchor[1], L.r.anchor[2]);
       nrm.copy(p).normalize().transformDirection(this._brain.matrixWorld);
@@ -522,7 +411,7 @@ class BrainStage extends HTMLElement {
       p.applyMatrix4(this._brain.matrixWorld);
       const toCam = camPos.clone().sub(p).normalize();
       const facing = nrm.dot(toCam);
-      const want = facing > 0.10 ? 1 : 0;
+      const want = facing > 0.10 && !(this.framing && L.blocked) ? 1 : 0;
       L.o += (want - L.o) * Math.min(1, dt * 5);
       const s = p.clone().project(this._cam);
       const sx = (s.x * 0.5 + 0.5) * w, sy = (-s.y * 0.5 + 0.5) * h;
@@ -530,7 +419,10 @@ class BrainStage extends HTMLElement {
       const cx = (cen.x * 0.5 + 0.5) * w, cy = (-cen.y * 0.5 + 0.5) * h;
       let dx = sx - cx, dy = sy - cy;
       const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
-      let ex = sx + dx * 96, ey = sy + dy * 96;
+      // Stand just outside the silhouette, so a label never sits on the tissue.
+      const turn = this._root.rotation.y, unit = h * 0.447 * this._cam.zoom * this._root.scale.x;
+      const out = 26 * k + unit / Math.hypot(dx / Math.hypot(1.02 * Math.sin(turn), 0.78 * Math.cos(turn)), dy / 0.72);
+      let ex = cx + dx * out, ey = cy + dy * out;
       ey = clamp(ey, 104, h - 78);
       ex = clamp(ex, 96, w - 96);
       // keep out of the name block (top-left) and the nav (top-right)
@@ -541,13 +433,15 @@ class BrainStage extends HTMLElement {
       if (blocks.length) {
         const plateW = L.w;
         const hits = (yy, sgn) => {
-          const x0 = sgn > 0 ? ex + 32 : ex - 32 - plateW;
-          const r0 = { x0, x1: x0 + plateW, y0: yy - 10, y1: yy + 8 };
+          const x0 = sgn > 0 ? ex + 32 * k : ex - 32 * k - plateW;
+          const r0 = { x0, x1: x0 + plateW, y0: yy - 10 * k, y1: yy + 8 * k };
           return blocks.some(b => r0.x1 > b.x0 && r0.x0 < b.x1 && r0.y1 > b.y0 && r0.y0 < b.y1);
         };
         if (hits(ey, side)) {
           let found = false;
           for (const sgn of [side, -side]) {
+            // In a framed view the other side is the brain itself: hide a background label rather than cover it.
+            if (this.framing && sgn !== side && active !== L.r.id) break;
             for (const off of [0, 40, -40, 80, -80, 120, -120, 160, -160]) {
               const cand = clamp(ey + off, 104, h - 78);
               if (!hits(cand, sgn)) { ey = cand; side = sgn; found = true; break; }
@@ -557,19 +451,29 @@ class BrainStage extends HTMLElement {
           blocked = !found;
         }
       }
+      L.blocked = blocked;
       if (blocked) L.o = Math.max(0, L.o - dt * 4);
       const right = side > 0;
       L.ey = (L.ey === undefined) ? ey : L.ey + (ey - L.ey) * Math.min(1, dt * 6);
       ey = L.ey;
-      const tick = right ? 30 : -30;
+      if (L.k !== k || !L.measured) {
+        L.k = k;
+        L.text.style.fontSize = (13 * k).toFixed(2) + 'px';
+        L.plate.setAttribute('height', (17 * k).toFixed(1));
+        // Measure the real text, so the plate fits whatever font actually loaded.
+        let len = 0; try { len = L.text.getComputedTextLength(); } catch (e) { /* not laid out yet */ }
+        L.measured = len > 0 && document.fonts.status === 'loaded';
+        L.w = (len > 0 ? len : L.r.label.length * 8.2 * k) + 10 * k;
+      }
+      const tick = (right ? 30 : -30) * k;
       L.line.setAttribute('points', `${sx.toFixed(1)},${sy.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)} ${(ex + tick).toFixed(1)},${ey.toFixed(1)}`);
       L.dot.setAttribute('cx', sx.toFixed(1)); L.dot.setAttribute('cy', sy.toFixed(1));
-      L.text.setAttribute('x', (ex + tick + (right ? 7 : -7)).toFixed(1));
-      L.text.setAttribute('y', (ey + 4).toFixed(1));
+      L.text.setAttribute('x', (ex + tick + (right ? 7 : -7) * k).toFixed(1));
+      L.text.setAttribute('y', (ey + 4 * k).toFixed(1));
       L.text.setAttribute('text-anchor', right ? 'start' : 'end');
-      const px0 = ex + tick + (right ? 7 : -7);
-      L.plate.setAttribute('x', (right ? px0 - 5 : px0 - L.w + 5).toFixed(1));
-      L.plate.setAttribute('y', (ey - 9).toFixed(1));
+      const px0 = ex + tick + (right ? 7 : -7) * k;
+      L.plate.setAttribute('x', (right ? px0 - 5 * k : px0 - L.w + 5 * k).toFixed(1));
+      L.plate.setAttribute('y', (ey - 9 * k).toFixed(1));
       L.plate.setAttribute('width', L.w.toFixed(1));
       const on = active === L.r.id;
       L.g.setAttribute('opacity', (L.o * (active ? (on ? 1 : 0.30) : 0.78)).toFixed(3));
@@ -580,13 +484,25 @@ class BrainStage extends HTMLElement {
 
   _frame() {
     const dt = Math.min(0.05, this._clock.getDelta()), t = this._clock.elapsedTime;
+    const journey = this._guest ? clamp(this.journey || 0, 0, 1) : 0;
+    if (journey > 0) { this._ndc.set(-2, -2); this._lastMotion = -Infinity; this._dragging = false; this._setHover(null); }
     // hover pick
     if (this._ndc.x > -1.5) {
       this._ray.setFromCamera(this._ndc, this._cam);
       const hit = this._ray.intersectObjects(this._pick, false)[0];
       this._setHover(hit ? hit.object.userData.region : null);
     }
-    const idleSpin = (this._dragging || this._noSpin || this._motionPaused) ? 0 : 0.12;
+    const moving=performance.now()-this._lastMotion<180&&this._hover!==null;
+    const targetReveal=moving?1:0;
+    this._reveal+=(targetReveal-this._reveal)*(1-Math.exp(-dt*(moving?12:4.5)));
+    if(this._reveal<.001)this._reveal=0;
+    this._revealUniforms.uReveal.value=this._reveal;
+    const resolution=this._revealUniforms.uRevealResolution.value;
+    this._revealUniforms.uRevealPointer.value.set((this._ndc.x*.5+.5)*resolution.x,(this._ndc.y*.5+.5)*resolution.y);
+    this._neuralReveal.update(t,this._reveal,this._reducedMotion);
+    this.dataset.neuralReveal=this._reveal.toFixed(3);
+    this.dataset.neuralMoving=String(moving);
+    const idleSpin = (this._dragging || this._aim !== undefined || this._noSpin || this._motionPaused) ? 0 : 0.12;
     // pointer position steers the rotation: right/left spins about Y, top/bottom tilts about X
     const dz = v => (Math.abs(v) < 0.05 ? 0 : Math.sign(v) * (Math.abs(v) - 0.05) / 0.45);
     const steerY = 0;
@@ -596,7 +512,13 @@ class BrainStage extends HTMLElement {
     this._driftAmt = (this._driftAmt === undefined) ? 1 : this._driftAmt + ((this._paused ? 0 : 1) - this._driftAmt) * Math.min(1, dt * 1.8);
     const d = this._driftAmt;
 
+    if (journey > 0) this._velY = 0;
     this._root.rotation.y += this._velY * dt;
+    if (this._aim !== undefined) {
+      const full = Math.PI * 2, turn = ((this._aim - this._root.rotation.y) % full + full * 1.5) % full - Math.PI;
+      this._root.rotation.y += turn * (this._reducedMotion ? 1 : 1 - Math.exp(-dt * 3.2));
+    }
+    this._reframe(dt, journey);
     this._tilt = clamp((this._tilt || 0) + this._velX * dt, -0.72, 0.72);
     if (Math.abs(steerX) < 0.002) this._tilt += (0 - this._tilt) * Math.min(1, dt * 0.8);
     this._root.rotation.x = this._tilt - 0.06 + Math.sin(t * 0.47) * 0.035 * d;
@@ -607,7 +529,9 @@ class BrainStage extends HTMLElement {
 
     const wantBoost = this._hover ? 1 : 0;
     this._boost += (wantBoost - this._boost) * Math.min(1, dt * 4.5);
-    const active = this._selected || this._hover;
+    const active = this._focused();
+    // A chosen region stands out clearly; passing over one only hints.
+    this._dimTo.value += ((this._selected || this.preview ? 0.5 : 0.05) - this._dimTo.value) * Math.min(1, dt * 5);
     for (const r of REGIONS) {
       const on = r.id === active ? 1 : 0;
       const dim = active && !on ? 1 : 0;
@@ -616,29 +540,83 @@ class BrainStage extends HTMLElement {
         u.uGlow.value += (on - u.uGlow.value) * Math.min(1, dt * 5.5);
         u.uBoost.value = this._boost;
         u.uDim.value += (dim - u.uDim.value) * Math.min(1, dt * 4.0);
-      }
-      const lm = this._seams && this._seams[r.id];
-      if (lm) {
-        const want = on ? 0.95 : (active ? 0.16 : 0.30 + 0.12 * this._boost);
-        lm.opacity += (want - lm.opacity) * Math.min(1, dt * 5.0);
+        const lobe = RINDEX[r.id];
+        if (lobe < 4) { this._lobeGlow.value.setComponent(lobe, u.uGlow.value); this._lobeDim.value.setComponent(lobe, u.uDim.value); }
       }
     }
     this._stemMat.uniforms.uBoost.value = this._boost;
-    this._sparkMat.uniforms.uTime.value = t;
-    this._sparkMat.uniforms.uActive.value = active ? RINDEX[active] : -1;
+    this._stemMat.uniforms.uDim.value += ((active ? 1 : 0) - this._stemMat.uniforms.uDim.value) * Math.min(1, dt * 4);
+    if (this._guest) this._travel(journey, t);
     this._renderer.render(this._scene, this._cam);
-    this._updateLabels(dt);
+    if (journey > 0) this._restorePose();
+    if (journey < 0.12) this._updateLabels(dt);
   }
+
+  /* ---- optional guest: another organ sharing this scene and camera ---- */
+  get renderer() { return this._renderer; }
+  /** Draw one frame now; for hosts that set `drivenExternally` and run their own loop. */
+  tick() { if (this._clock && this._visible && this.renderingEnabled !== false) this._frame(); }
+  async host(object, update) {
+    this._guest = { object, update }; object.visible = true; this._scene.add(object);
+    // compile up front so the first scroll into the journey does not hitch
+    update(this._cam, 0, 1);
+    await this._renderer.compileAsync(this._scene, this._cam);
+    object.traverse(o => { for (const m of [o.material].flat()) for (const k of ['map', 'bumpMap']) if (m && m[k]) this._renderer.initTexture(m[k]); });
+    this._frameBrain();
+  }
+  /** Turn the nearer side of a region toward the camera, kept partly in profile so the brain still reads. */
+  _aimAt(id) {
+    const [x, , z] = REGIONS.find(r => r.id === id).anchor, full = Math.PI * 2;
+    const turns = [1, -1].map(side => {
+      const to = Math.atan2(-side * (x + 0.55), z);
+      return ((to - this._root.rotation.y) % full + full * 1.5) % full - Math.PI;
+    });
+    this._aim = this._root.rotation.y + (Math.abs(turns[0]) < Math.abs(turns[1]) ? turns[0] : turns[1]);
+  }
+  /** `framing` (set by the host page) moves and scales the picture; it lets go as a journey starts. */
+  _reframe(dt, journey) {
+    if (!this.framing) return;
+    const now = this._framed || (this._framed = { ...this.framing }), ease = this._reducedMotion ? 1 : 1 - Math.exp(-dt * 5);
+    for (const key of ['x', 'y', 'zoom']) now[key] += (this.framing[key] - now[key]) * ease;
+    const w = this.clientWidth, h = this.clientHeight, hold = 1 - smooth(0, 0.16, journey), cam = this._cam;
+    if (!w || !h) return;
+    cam.zoom = 1 + (now.zoom - 1) * hold;
+    cam.setViewOffset(w, h, -now.x * hold * w, -now.y * hold * h, w, h);
+  }
+  _frameBrain() { this._cam.position.set(0.15, 0.16, 3.9); this._cam.lookAt(0, -0.03, 0); }
+  _travel(journey, t) {
+    const root = this._root, brain = this._brain;
+    this._guest.object.visible = journey > 0; root.visible = true;
+    if (journey !== this._shownJourney) {
+      this._shownJourney = journey;
+      const chrome = 1 - smooth(0, 0.07, journey);
+      for (const el of [this._svg, this.querySelector('.brain-controls')]) {
+        if (el) { el.style.opacity = chrome; el.style.visibility = chrome > 0 ? '' : 'hidden'; }
+      }
+    }
+    if (journey === 0) { if (this._travelled) { this._travelled = false; this._frameBrain(); } return; }
+    this._travelled = true;
+    // ease out of the free spin into a left-facing profile, the side the optic nerve leaves from;
+    // the live pose is put back after drawing so scrolling up resumes it untouched
+    this._pose = { r: root.rotation.clone(), p: brain.position.clone() };
+    const w = smooth(0, 0.2, journey), full = Math.PI * 2, profile = -Math.PI / 2 + 0.12;
+    const turn = ((profile - root.rotation.y) % full + full * 1.5) % full - Math.PI;
+    root.rotation.set(root.rotation.x * (1 - w), root.rotation.y + turn * w, root.rotation.z * (1 - w));
+    brain.position.multiplyScalar(1 - w);
+    root.visible = this._guest.update(this._cam, t, journey);
+  }
+  _restorePose() { this._root.rotation.copy(this._pose.r); this._brain.position.copy(this._pose.p); }
 
   /* ---- public API ---- */
   selectRegion(id) {
     if (!REGIONS.some(r => r.id === id)) return;
+    if (this.aimAtSelection) this._aimAt(id);
     this._selected = id; this._paused = false; this._pauseT = this._clock.elapsedTime;
     this.dispatchEvent(new CustomEvent('brain-select', { detail: { id, label: REGIONS.find(r => r.id === id).label } }));
   }
   clearSelection() {
     if (!this._selected) return;
-    this._selected = null; this._paused = false;
+    this._selected = null; this._paused = false; this._aim = undefined;
     this.dispatchEvent(new CustomEvent('brain-select', { detail: { id: null, label: null } }));
   }
   get regions() { return REGIONS.slice(); }
@@ -649,6 +627,11 @@ class BrainStage extends HTMLElement {
     cancelAnimationFrame(this._raf);
     this._ro && this._ro.disconnect();
     this._io && this._io.disconnect();
+    this._neuralReveal?.dispose();
+    const geometries=new Set(),materials=new Set();
+    this._scene?.traverse(object=>{if(object.geometry)geometries.add(object.geometry);if(object.material)materials.add(object.material);});
+    geometries.forEach(geometry=>geometry.dispose());materials.forEach(material=>material.dispose());
+    this._renderer?.dispose();
   }
 }
 if (!customElements.get('brain-stage')) customElements.define('brain-stage', BrainStage);

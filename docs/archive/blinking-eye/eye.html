@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Brown Eye — Alexander Gilbreath</title>
+<meta name="description" content="An interactive brown eye in the dark. Move to guide its gaze. Click or press Space to blink.">
+<meta name="theme-color" content="#030303">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cellipse cx='32' cy='32' rx='28' ry='17' fill='%23ae7847'/%3E%3Ccircle cx='32' cy='32' r='12' fill='%23130e09'/%3E%3Ccircle cx='28' cy='28' r='3' fill='white'/%3E%3C/svg%3E">
+</head>
+<body>
+<main id="eye-stage" aria-label="Interactive brown eye. Move the pointer to look around. Click, tap, or press Space to blink." tabindex="0">
+<img id="eye-fallback" src="/images/eye/brown-eye-open.png" alt="A highly detailed brown eye surrounded by eyelids and lashes in the dark">
+<canvas id="eye-canvas" aria-hidden="true"></canvas>
+</main>
+<a id="eye-back" href="/" aria-label="Back to portfolio">←</a>
+<p id="eye-status" role="status" class="sr-only">Loading interactive eye.</p>
+<noscript><p class="noscript">Enable JavaScript for gaze tracking and blinking.</p></noscript>
+<script type="module" src="/src/eye/main.ts"></script>
+</body>
+</html>
