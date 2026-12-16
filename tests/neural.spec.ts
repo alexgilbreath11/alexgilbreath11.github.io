@@ -35,17 +35,17 @@ test('movement reveals neurons, stillness restores tissue, and eye follows brain
 });
 
 test('the spine shows in the pupil on hover, and clicking it zooms through to the spine',async({page})=>{
-  test.setTimeout(60000);
+  test.setTimeout(120000);
   await page.setViewportSize({width:1280,height:800});await page.goto('/');
   const eye=page.locator('#eye-entry');await expect(eye).toHaveAttribute('data-ready','true',{timeout:20000});
-  await page.getByRole('link',{name:'03 The eye'}).click();
+  await page.locator('#particle-title').getByRole('button',{name:/^The eye/}).click();
   await expect(page.locator('#hero')).toHaveAttribute('data-journey','1.0000',{timeout:15000});
-  // The eye follows the cursor...
-  await page.mouse.move(1200,400);await expect.poll(async()=>Number(await eye.getAttribute('data-gaze-x'))).toBeGreaterThan(.5);
+  // The eye follows the cursor, which keeps moving: a lone jump off the pupil, where the gaze is held, would be missed...
+  let nudge=0;await expect.poll(async()=>{await page.mouse.move(1200-(nudge++%2)*8,400);return Number(await eye.getAttribute('data-gaze-x'));},{timeout:10000}).toBeGreaterThan(.5);
   // ...then holds still once the cursor rests on its pupil.
   await expect.poll(async()=>{await page.mouse.move(Number(await eye.getAttribute('data-pupil-x')),Number(await eye.getAttribute('data-pupil-y')));return eye.getAttribute('data-pupil-hover');},{timeout:10000}).toBe('true');
   await page.screenshot({path:'test-results/pupil-peek.png'});
   await page.mouse.down();await page.mouse.up();
-  await page.waitForURL('**/spine/Spine.dc.html',{timeout:10000});
+  await page.waitForURL('**/spine/Spine.dc.html',{timeout:40000}); // under 2 s on a graphics card, far longer in software
   await expect(page.locator('html')).toHaveClass(/pf-arrive/);
 });
