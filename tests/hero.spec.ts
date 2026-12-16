@@ -66,7 +66,7 @@ test('the console keys work, by pointer and by keyboard',async({page})=>{
   const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
   await page.setViewportSize({width:1440,height:900});await page.goto('/');
   const root=page.locator('#particle-title'),keys=root.getByRole('button');
-  await expect(root).toHaveAttribute('data-phase','complete');await expect(keys).toHaveCount(11);
+  await expect(root).toHaveAttribute('data-phase','complete');await expect(keys).toHaveCount(10);
   // Each button lies inside the console, clear of its neighbours.
   const outer=(await root.boundingBox())!,boxes=await Promise.all((await keys.all()).map(async key=>(await key.boundingBox())!));
   boxes.forEach((box,i)=>{
@@ -77,8 +77,8 @@ test('the console keys work, by pointer and by keyboard',async({page})=>{
   const still=()=>root.screenshot();await page.mouse.move(5,5);
   await root.getByRole('button',{name:/^About Me/}).click();await expect(root).toHaveAttribute('data-phase','revealing');await expect(root).toHaveAttribute('data-phase','complete');
   expect((await still()).length).toBeGreaterThan(20000);
-  await root.getByRole('button',{name:/^Let's talk/}).focus();await page.keyboard.press('Enter');await expect(page.locator('#contact')).toBeVisible();await page.keyboard.press('Escape');
-  await root.getByRole('button',{name:/^Featured work/}).click();await expect(page.locator('#hero')).toHaveAttribute('data-chapter','eye',{timeout:20000});
+  await root.getByRole('button',{name:/^Demo/}).focus();await page.keyboard.press('Enter');await expect(page.locator('#demo')).toBeVisible();await page.keyboard.press('Escape');
+  await root.getByRole('button',{name:/^The eye/}).click();await expect(page.locator('#hero')).toHaveAttribute('data-chapter','eye',{timeout:20000});
   expect(errors).toEqual([]);
 });
 
