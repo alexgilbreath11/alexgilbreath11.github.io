@@ -1,6 +1,6 @@
 # Alexander Gilbreath — interactive portrait
 
-Phase 1: a depth-shaded portrait, liquid particle wordmark, and reversible shocked
+Phase 1: a photo portrait lit from behind, liquid particle wordmark, and reversible shocked
 zoom directly into the interactive brain. Built with Vite, TypeScript, Three.js, GSAP ScrollTrigger, and Lenis.
 
 ```sh
@@ -10,16 +10,23 @@ npm run dev
 
 Open the URL printed by Vite. Sweep the cursor through the name to scatter its
 liquid particles; move away and they reform the lettering. The portrait follows
-the cursor left and right. Scroll or click **Go into my brain**. Scroll back up
+the cursor in eight directions, and looks straight ahead while the cursor is on the face. Scroll or click **Go into my brain**. Scroll back up
 (or use **Back to the surface**) to restore the hero. The original portfolio is
 preserved at `/portfolio.html`, including the brain, projects, résumé and links.
 
 ## Portrait assets
 
-The current build uses procedural studio test silhouettes, not photos of Alex.
-Put the six aligned PNGs described in `public/images/README.md` in that directory.
-Each missing image gets a procedural fallback. Real expression photographs and a
-matching depth map are needed for the intended photorealistic result.
+Eleven photos in `public/images/portrait` (and half-size copies in `small/` for phones):
+`alex-idle`, eight `alex-look-*` directions, `alex-shocked`, and `alex-crossed` for a
+cursor on the nose, mustache or lips. Left and right are the
+viewer's. They are cut out, lined up on the shirt, and evened out in exposure; the
+raised arm that held the phone is replaced by the mirrored sleeve of the other arm.
+`look-down-left` and `crossed`
+were taken closer up, so their heads are scaled and set on the body of `look-down`,
+which also supplies the earlobes the earbuds were covering. The face itself is never retouched. If you replace a photo, keep the same framing and
+update its entry in `FACES` (`src/hero/FallbackAssets.ts`), which says where the face
+sits. The glow behind the figure and the light on its outline are drawn by
+`src/hero/PortraitShader.ts`.
 
 Open `/?debug=true` for expression previews, parallax, rim light, breathing and
 zoom focal controls. Click the portrait at the initial scroll position to set its
@@ -60,7 +67,9 @@ editors. Reduced-motion visitors get direct transitions with no parallax or jolt
 
 ## Work in the brain
 
-Picking a region, or a highlight in the list, opens its clubs and roles in a panel.
+Picking a region opens its clubs and roles in a panel. Awards and certificates float in
+boxes around the eye and open the same panel (`src/eye/EyeNotes.ts`); to add one, give a
+project `region: null` and a `badge`.
 The text lives in `src/brain/projects.ts`; `src/brain/WorkPanel.ts` displays it. The four
 builds are on the spine page. `/#brain` and `/#eye` link straight to those chapters.
 

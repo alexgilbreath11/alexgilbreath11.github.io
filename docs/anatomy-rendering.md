@@ -18,12 +18,12 @@ The distinction between cerebral gyri/sulci, cerebellum and brainstem follows th
 
 ## Spine
 
-`spine/anatomy.js` provides one shared model builder for `public/portfolio.html`
-and `spine/Spine.dc.html` so their geometry cannot drift independently. The column
-uses 7 cervical, 12 thoracic and 5 lumbar vertebrae, regional proportions and
-processes, an atlas ring and axis dens, a separate lumbosacral disc, a curved
-perforated sacrum, and four tapering coccygeal segments. Body/disc spacing is derived
-from each vertebra's height. Bone relief and cartilage fiber maps are procedural.
+`spine/anatomy.js` holds sculpted vertebra, sacrum and baked-shadow meshes, packed as
+text. `spine/Spine.dc.html` and `public/portfolio.html` each unpack and place them, so a
+change to the placement code has to be made in both. The column uses 7 cervical, 12
+thoracic and 5 lumbar vertebrae, separate discs, a sacrum and four coccygeal segments.
+The bone texture is procedural. The picture in the eye's pupil,
+`public/images/eye/spine-peek.webp`, is a render of this model: redo it if the model changes.
 
 Regional distinctions and curvature were informed by
 [OpenStax: The Vertebral Column](https://openstax.org/books/anatomy-and-physiology/pages/7-3-the-vertebral-column).

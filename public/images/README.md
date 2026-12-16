@@ -1,39 +1,35 @@
 # Portrait source assets
 
-Drop your photos in this folder with these exact names. Each one replaces a test
-silhouette the next time the page loads.
+The finished photos are in `portrait/`, with half-size copies for phones in
+`portrait/small/`. See "Portrait assets" in the main README for how they were prepared.
 
 | File | Pose | When it shows |
 | --- | --- | --- |
-| `alex-idle.png` | Looking straight at the camera | Cursor near the face |
-| `alex-look-left.png` | Eyes and head turned to the viewer's left | Cursor left of the face |
-| `alex-look-right.png` | Turned to the viewer's right | Cursor right of the face |
-| `alex-look-up.png` | Looking straight up | Cursor above the face, or over the name |
-| `alex-look-down.png` | Looking straight down | Cursor below the face |
-| `alex-look-up-left.png` | Up and to the viewer's left | Cursor top left |
-| `alex-look-up-right.png` | Up and to the viewer's right | Cursor top right |
-| `alex-look-down-left.png` | Down and to the viewer's left | Cursor bottom left |
-| `alex-look-down-right.png` | Down and to the viewer's right | Cursor bottom right |
-| `alex-shocked.png` | Surprised: eyes wide, mouth open | The moment you scroll into the brain |
-| `alex-depth.png` | Grayscale depth map (white near, black far) | Adds the subtle 3D parallax |
+| `alex-idle.webp` | Looking straight at the camera | Cursor on the face |
+| `alex-look-left.webp` | Eyes and head turned to the viewer's left | Cursor left of the face |
+| `alex-look-right.webp` | Turned to the viewer's right | Cursor right of the face |
+| `alex-look-up.webp` | Looking straight up | Cursor above the face, or over the name |
+| `alex-look-down.webp` | Looking straight down | Cursor below the face |
+| `alex-look-up-left.webp` | Up and to the viewer's left | Cursor top left |
+| `alex-look-up-right.webp` | Up and to the viewer's right | Cursor top right |
+| `alex-look-down-left.webp` | Down and to the viewer's left | Cursor bottom left |
+| `alex-look-down-right.webp` | Down and to the viewer's right | Cursor bottom right |
+| `alex-crossed.webp` | Cross-eyed, looking at your own nose | Cursor on the nose, mustache or lips |
+| `alex-shocked.webp` | Surprised: eyes wide, mouth open | The moment you scroll into the brain |
 
-"Left" and "right" are the viewer's. For `alex-look-left.png`, look toward the
+"Left" and "right" are the viewer's. For `alex-look-left.webp`, look toward the
 left edge of the screen as someone watching you would see it. That is your own right.
 
 ## Shooting tips
 
 - Keep the camera, distance, lighting and framing identical for every photo, so
   the poses cross-fade without the face jumping. A tripod and a mark on the floor help.
-- Use a 3:4 canvas, ideally 1536 × 2048, with the head in the same spot each time.
-- A transparent background (PNG) looks best. Keep hair edges clean and unmatted.
+- Keep the head in the same spot each time, against a plain wall, so it cuts out cleanly.
 - For diagonal poses, move your eyes first and turn your head only slightly.
 
 ## Partial sets
 
-You can add photos a few at a time. A missing diagonal borrows its nearest photo
-(for example, up-left uses up, then left), and every other missing pose uses
-`alex-idle.png`. Only when no photos exist at all does the page draw test
-silhouettes, which are not a likeness of you.
+A missing diagonal borrows its nearest photo (for example, up-left uses up, then
+left), and every other missing pose uses `alex-idle.webp`.
 
-Use `?debug=true` to try each pose by hand and to set the zoom focal point
-(default UV 0.5, 0.68, measured from the bottom left) against the real photo.
+Use `?debug=true` to try each pose by hand and to set the zoom focal point.

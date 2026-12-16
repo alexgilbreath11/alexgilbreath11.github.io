@@ -20,12 +20,37 @@ function article(project:Project):HTMLElement{
   names.append(meta,el('h3','',project.title),el('p','work-org',project.org));head.append(names);
   node.append(head,pairs(project.facts,'work-facts'));
   const [lead,...rest]=project.summary;node.append(el('p','work-lead',lead));
+  if(project.photo){
+    const figure=el('figure','work-photo'),image=el('img');
+    image.src=project.photo.image;image.alt=project.photo.alt;image.width=project.photo.width;image.height=project.photo.height;
+    figure.append(image,el('figcaption','',project.photo.caption));node.append(figure);
+  }
   if(project.stats)node.append(pairs(project.stats,'work-stats'));
   for(const text of rest)node.append(el('p','work-text',text));
   if(project.points.length){
     const list=el('ol','work-points');
     for(const [title,text] of project.points){const item=el('li');item.append(el('h4','',title),el('p','',text));list.append(item);}
     node.append(list);
+  }
+  if(project.gallery){
+    const gallery=el('div','work-gallery');
+    for(const photo of project.gallery){
+      const figure=el('figure'),link=el('a'),image=el('img');
+      link.href=photo.image;link.target='_blank';link.rel='noopener';
+      image.src=photo.image;image.alt=photo.alt;image.loading='lazy';image.decoding='async';
+      link.append(image);figure.append(link,el('figcaption','',photo.caption));gallery.append(figure);
+    }
+    node.append(gallery);
+  }
+  if(project.certificate){
+    const figure=el('figure','work-certificate'),link=el('a'),image=el('img');
+    link.href=project.certificate.href;link.target='_blank';link.rel='noopener';
+    image.src=project.certificate.image;image.alt=project.certificate.alt;image.loading='lazy';
+    link.append(image);figure.append(link,el('figcaption','','View full certificate ↗'));node.append(figure);
+  }
+  if(project.courses){
+    const list=el('ol','work-courses');for(const course of project.courses)list.append(el('li','',course));
+    node.append(el('h4','work-sub','Courses'),list);
   }
   const tags=el('ul','work-tags');for(const tag of project.tags)tags.append(el('li','',tag));node.append(tags);
   if(project.links.length){
@@ -40,6 +65,8 @@ function article(project:Project):HTMLElement{
 export class WorkPanel{
   private panel=el('aside','work-panel');private kicker=el('p','eyebrow');private title=el('h2');private note=el('p','work-note');private body=el('div','work-body');
   private opener:HTMLElement|null=null;private shown=false;
+  /** Which chapter it was opened from. */
+  place:'brain'|'eye'='brain';
   constructor(private hero:HTMLElement,private onClose:()=>void){
     this.panel.id='work-panel';this.panel.setAttribute('aria-labelledby','work-title');this.panel.dataset.keepout='';this.panel.inert=true;
     this.title.id='work-title';this.title.tabIndex=-1;
@@ -50,6 +77,7 @@ export class WorkPanel{
   }
   get isOpen():boolean{return this.shown;}
   openRegion(id:RegionId):void{
+    this.place='brain';
     const region=REGIONS[id],entries=projectsIn(id);
     this.fill(`${region.label} · ${entries.length} ${entries.length===1?'entry':'entries'}`,region.theme,region.note,entries);
     if(id==='cerebellum'){
@@ -59,7 +87,8 @@ export class WorkPanel{
     }
   }
   openHighlight(id:string):void{
-    const project=PROJECTS.find(item=>item.id===id);if(project)this.fill('Highlight',project.kicker.replace(/^Highlight — /,'').replace(/^./,c=>c.toUpperCase()),'',[project]);
+    this.place='eye';
+    const project=PROJECTS.find(item=>item.id===id);if(project)this.fill(project.kicker,project.badge?.[0]??project.title,'',[project]);
   }
   private fill(kicker:string,title:string,note:string,projects:Project[]):void{
     if(!this.shown)this.opener=document.activeElement as HTMLElement|null;

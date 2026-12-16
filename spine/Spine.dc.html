@@ -17,9 +17,9 @@
   <link rel="stylesheet" href="_ds/industry-148c65f4-104d-43d8-a418-63bae21b2f5b/styles.css">
   <link rel="stylesheet" href="../theme.css">
   <script src="_ds/industry-148c65f4-104d-43d8-a418-63bae21b2f5b/_ds_bundle.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.150.1/build/three.min.js"></script>
+  <script src="anatomy.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.150.1/build/three.min.js"></script>
   <script src="./image-slot.js"></script>
-  <script src="./anatomy.js"></script>
   <style>
     html { scroll-behavior: smooth; }
     body { overflow-x: hidden; }
@@ -414,7 +414,7 @@
 
 </main>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:&quot;100%&quot;,&quot;height&quot;:&quot;100%&quot;},&quot;spineColor&quot;:{&quot;editor&quot;:&quot;color&quot;,&quot;default&quot;:&quot;#e7ddc8&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;options&quot;:[&quot;#e7ddc8&quot;,&quot;#d8c39a&quot;,&quot;#efe7d6&quot;,&quot;#dcc7a6&quot;],&quot;section&quot;:&quot;Model&quot;},&quot;goldColor&quot;:{&quot;editor&quot;:&quot;color&quot;,&quot;default&quot;:&quot;#5980a6&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;options&quot;:[&quot;#5980a6&quot;,&quot;#749dc4&quot;,&quot;#416180&quot;,&quot;#b5d9fd&quot;],&quot;section&quot;:&quot;Model&quot;},&quot;opacity&quot;:{&quot;editor&quot;:&quot;range&quot;,&quot;default&quot;:1,&quot;min&quot;:0.3,&quot;max&quot;:1,&quot;step&quot;:0.05,&quot;tsType&quot;:&quot;number&quot;,&quot;section&quot;:&quot;Model&quot;},&quot;openDegrees&quot;:{&quot;editor&quot;:&quot;range&quot;,&quot;default&quot;:195,&quot;min&quot;:45,&quot;max&quot;:320,&quot;step&quot;:5,&quot;unit&quot;:&quot;°&quot;,&quot;tsType&quot;:&quot;number&quot;,&quot;section&quot;:&quot;Model&quot;},&quot;showProcesses&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Model&quot;},&quot;showCord&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Model&quot;}}">
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:&quot;100%&quot;,&quot;height&quot;:&quot;100%&quot;},&quot;spineColor&quot;:{&quot;editor&quot;:&quot;color&quot;,&quot;default&quot;:&quot;#e7ddc8&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;options&quot;:[&quot;#e7ddc8&quot;,&quot;#d8c39a&quot;,&quot;#efe7d6&quot;,&quot;#dcc7a6&quot;],&quot;section&quot;:&quot;Model&quot;},&quot;goldColor&quot;:{&quot;editor&quot;:&quot;color&quot;,&quot;default&quot;:&quot;#5980a6&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;options&quot;:[&quot;#5980a6&quot;,&quot;#749dc4&quot;,&quot;#416180&quot;,&quot;#b5d9fd&quot;],&quot;section&quot;:&quot;Model&quot;},&quot;opacity&quot;:{&quot;editor&quot;:&quot;range&quot;,&quot;default&quot;:1,&quot;min&quot;:0.3,&quot;max&quot;:1,&quot;step&quot;:0.05,&quot;tsType&quot;:&quot;number&quot;,&quot;section&quot;:&quot;Model&quot;},&quot;openDegrees&quot;:{&quot;editor&quot;:&quot;range&quot;,&quot;default&quot;:180,&quot;min&quot;:45,&quot;max&quot;:320,&quot;step&quot;:5,&quot;unit&quot;:&quot;°&quot;,&quot;tsType&quot;:&quot;number&quot;,&quot;section&quot;:&quot;Model&quot;},&quot;showProcesses&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Model&quot;},&quot;showCord&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Model&quot;}}">
 class Component extends DCLogic {
   canvasRef = React.createRef();
   state = { activeRegion: 0, selected: null, hover: null, everClicked: false, heroShot: 0, dcShot: 0 };
@@ -432,7 +432,7 @@ class Component extends DCLogic {
     window.addEventListener('resize', this.onResize);
     this._tries = 0;
     this._wait = setInterval(() => {
-      if (window.THREE && window.SpineAnatomy) { clearInterval(this._wait); this.init(); }
+      if (window.THREE && window.spineAnatomy) { clearInterval(this._wait); this.init(); }
       else if (++this._tries > 120) clearInterval(this._wait);
     }, 40);
   }
@@ -496,21 +496,20 @@ class Component extends DCLogic {
     this.renderer.toneMapping = T.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.15;
 
-    this.renderer.toneMappingExposure = .92;
-    this.renderer.outputEncoding = T.sRGBEncoding;
+    this.renderer.toneMappingExposure = 1.02;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = T.PCFSoftShadowMap;
-    this.scene.add(new T.HemisphereLight(0xf6f2e8, 0xa89f8c, 0.32));
-    const key = new T.DirectionalLight(0xfff4e4, 1.2);
+    this.scene.add(new T.HemisphereLight(0xf6f2e8, 0xa89f8c, 0.42));
+    const key = new T.DirectionalLight(0xfff8ef, 1.65);
     key.position.set(6, 8, 6);
     key.castShadow = true;
     key.shadow.mapSize.set(2048, 2048);
     const sc = key.shadow.camera;
     sc.left = -8; sc.right = 8; sc.top = 8; sc.bottom = -8; sc.near = 0.5; sc.far = 32;
-    key.shadow.bias = -0.0007; key.shadow.radius = 2.5;
+    key.shadow.normalBias = .012; key.shadow.bias = -0.00015; key.shadow.radius = 2.5;
     this.scene.add(key);
-    const fill = new T.DirectionalLight(0xdfe6ef, 0.26); fill.position.set(-7, -1.5, 4); this.scene.add(fill);
-    const rim = new T.DirectionalLight(0xffffff, 0.46); rim.position.set(-2, 3, -8); this.scene.add(rim);
+    const fill = new T.DirectionalLight(0xe1edff, 0.44); fill.position.set(-7, -1.5, 4); this.scene.add(fill);
+    const rim = new T.DirectionalLight(0xffedd4, 0.78); rim.position.set(-2, 3, -8); this.scene.add(rim);
     const under = new T.DirectionalLight(0xe8d9c2, 0.16); under.position.set(0, -8, 2); this.scene.add(under);
 
     this.raycaster = new T.Raycaster();
@@ -531,31 +530,166 @@ class Component extends DCLogic {
     this.animate();
   }
 
-  makeBoneTexture(T) { return window.SpineAnatomy.makeBoneTexture.call(this, T); }
-  buildSpine(T) { return window.SpineAnatomy.buildSpine.call(this, T); }
-  makeSacrum(T, last) { return window.SpineAnatomy.makeSacrum.call(this, T, last); }
-  jit(i, k) { return window.SpineAnatomy.jit.call(this, i, k); }
-  tube(T, ptsArr, rad, seg) { return window.SpineAnatomy.tube.call(this, T, ptsArr, rad, seg); }
-  addBone(T, v, mesh, isProcess) { return window.SpineAnatomy.addBone.call(this, T, v, mesh, isProcess); }
-  makeVertebra(T, v, n, i) { return window.SpineAnatomy.makeVertebra.call(this, T, v, n, i); }
+  makeBoneTexture(T) {
+    const S = 512;
+    const c = document.createElement('canvas'); c.width = c.height = S;
+    const g = c.getContext('2d');
+    // Stable mineral mottling and clusters of shallow, elongated pores.
+    let seed = 1857;
+    const rand = () => (seed = Math.imul(1664525,seed)+1013904223 >>> 0) / 4294967296;
+    g.fillStyle = '#ffe3ae';
+    g.fillRect(0,0,S,S);
+    for (let i=0; i<640; i++) {
+      const x=rand()*S, y=rand()*S, r=4+rand()**2*50;
+      const stain = g.createRadialGradient(x,y,0,x,y,r);
+      stain.addColorStop(0, rand()<.48 ? 'rgba(116,55,13,.23)' : 'rgba(255,255,237,.42)');
+      stain.addColorStop(1,'rgba(255,211,135,0)');
+      g.fillStyle=stain;
+      g.fillRect(x-r,y-r,r*2,r*2);
+    }
+    for (let i=0; i<1250; i++) {
+      const x=rand()*S, y=rand()*S, spread=4+rand()*34;
+      for(let j=0;j<9;j++) {
+        const r=.38+rand()**5*1.95;
+        g.fillStyle=rand()<.28 ? 'rgba(255,252,220,.62)' : 'rgba(65,28,7,'+(.17+rand()*.66)+')';
+        g.beginPath();
+        g.ellipse(x+(rand()-.5)*spread,y+(rand()-.5)*spread,r,r*(1+rand()),rand()-.5,0,Math.PI*2);
+        g.fill();
+      }
+    }
+    const tex = new T.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = T.RepeatWrapping;
+    tex.repeat.set(.95, .95);
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  anatomyGeometry(T, packed) {
+    const bytes = str => Uint8Array.from(atob(str), c => c.charCodeAt(0)).buffer;
+    const data = new Int16Array(bytes(packed[0]));
+    const pos = [], colors = [], uv = [];
+    for (let j = 0; j < data.length; j += 4) {
+      const x = data[j]/10000, y = data[j+1]/10000, z = data[j+2]/10000;
+      const rim = Math.exp(-(((Math.abs(y)-.48)/.054)**2));
+      const light = data[j+3]/10000 * (1-.36*rim-.16*Math.min(1,Math.abs(x)*.68));
+      pos.push(x,y,z);
+      colors.push(light, light**1.22, light**1.5);
+      uv.push(.31*x + .18*z, .26*y - .14*z);
+    }
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.Float32BufferAttribute(pos,3));
+    geo.setAttribute('color', new T.Float32BufferAttribute(colors,3));
+    geo.setAttribute('uv', new T.Float32BufferAttribute(uv,2));
+    geo.setIndex(new T.BufferAttribute(new Uint16Array(bytes(packed[1])),1));
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  buildSpine(T) {
+    this.spine = new T.Group();
+    const shapes = window.spineAnatomy.map(data => this.anatomyGeometry(T,data));
+    const map = this.makeBoneTexture(T);
+    this.regionMats = Array.from({length:5}, () => new T.MeshStandardMaterial({
+      map, vertexColors:true, bumpMap:map, bumpScale:.019, roughness:.83
+    }));
+    this.regionMats[4].vertexColors = false;
+    this.discMat = new T.MeshStandardMaterial({color:0x735339,roughness:.64});
+    const place = (geometry, material, parent, x,y,z, w,h,d) => {
+      const m = new T.Mesh(geometry,material);
+      m.position.set(x,y,z);
+      m.scale.set(w,h,d);
+      m.castShadow = m.receiveShadow = true;
+      parent.add(m);
+      return m;
+    };
+    // Follow the cervical and lumbar lordoses and the intervening thoracic curve.
+    const nodes = Array.from({length:25}, (_,i) => {
+      const t = i/23;
+      const y = 4.35 - .302*i - .0032*i*i;
+      const z = .58*Math.sin((2.56*t+.16)*Math.PI);
+      const r = .285 + .247*t**1.2;
+      return {y,z,r};
+    });
+    const cord = [];
+    nodes.forEach(({y,z,r},i) => {
+      const prev = nodes[Math.max(0,i-1)], next = nodes[Math.min(24,i+1)];
+      const angle = Math.atan((prev.z-next.z)/(prev.y-next.y));
+      const group = new T.Group();
+      group.position.set(0,y,z);
+      group.rotation.x = angle;
+      this.spine.add(group);
+      const region = i<7 ? 0 : i<19 ? 1 : i<24 ? 2 : 3;
+      const shape = i<2 ? i : i<6 ? 2 : i===6 ? 3 : i<15 ? 4 : i<19 ? 5 : i<24 ? 6 : 7;
+      const spacing = Math.hypot(prev.y-next.y,prev.z-next.z)/2;
+      const height = spacing*(i<7 ? .87 : .925);
+      const mesh = i===24
+        ? place(shapes[7],this.regionMats[3],group,0,-.63,-.30,1,.94,1)
+        : place(shapes[shape],this.regionMats[region],group,0,0,0,r,height,r);
+      mesh.userData.region = region;
+      this.proxies.push(mesh);
+      if (i===24) {
+        for(let k=0;k<4;k++) {
+          const size=.19-.034*k;
+          place(new T.SphereGeometry(1,18,12),this.regionMats[4],group,
+            0,-1.49-.145*k,-.065+.022*k*k,size,.118-k*.005,size*.92);
+        }
+        return;
+      }
+      group.rotation.y = .063*Math.sin(3.7*i);
+      group.rotation.z = .026*Math.cos(1.78*i);
+      group.position.x = .057*Math.sin(.43*i);
+      // Vary process length and tilt without moving the vertebral endplates.
+      const vary = geometry => {
+        const geo = geometry.clone();
+        const {position,uv} = geo.attributes;
+        for (let j=0;j<position.count;j++) {
+          const x=position.getX(j), y=position.getY(j), z=position.getZ(j);
+          const wing = Math.max(0,Math.abs(x)-.91);
+          const phase = i*2.41 + x*1.28;
+          position.setXYZ(j, x*(1+.027*Math.sin(i*3.9)+wing*.068*Math.cos(phase)),
+            y+wing*.098*Math.sin(phase)+.017*Math.sin(6*x+3*z+i),
+            z+.035*Math.sin(4*x+i)*Math.cos(3*y+i)+wing*.09*Math.sin(i));
+          uv.setXY(j,uv.getX(j)+i*.367,uv.getY(j)+i*.219);
+        }
+        geo.computeVertexNormals();
+        return geo;
+      };
+      mesh.geometry = vary(shapes[shape]);
+      if (shape>0) this.processMeshes.push({mesh,full:mesh.geometry,trimmed:vary(shapes[shape+7])});
+      if(i<20) cord.push(new T.Vector3(0,y+.94*r*Math.sin(angle),z-.94*r*Math.cos(angle)));
+      if(i===0) return;
+      const gap = Math.hypot(y-next.y,z-next.z)-height+.045;
+      const profile = [[0,-.5],[.89,-.5],[.96,-.32],[.98,0],[.96,.32],[.89,.5],[0,.5]];
+      const disc = place(new T.LatheGeometry(profile.map(p=>new T.Vector2(...p)),48),
+        this.discMat,this.spine,group.position.x,(y+next.y)/2,(z+next.z)/2+.06*r,r*.85,gap,.64*r);
+      disc.rotation.x = Math.atan((z-next.z)/(y-next.y));
+    });
+    this.cordMesh = place(new T.TubeGeometry(new T.CatmullRomCurve3(cord),96,.062,12),
+      new T.MeshStandardMaterial({color:0xe9dcc0}),this.spine,0,0,0,1,1,1);
+    this.spine.position.y = 1.15;
+    Object.assign(this.renderer.domElement.dataset, { anatomy: 'regional-vertebrae', vertebrae: '24' });
+    this.scene.add(this.spine);
+  }
 
   animate() {
     this._raf = requestAnimationFrame(this.animate);
     if (!this.spine) return;
-    // open turn: ease from a near-posterior 3/4 view around to a lateral profile
-    const sweep = (this.props.openDegrees ?? 120) * Math.PI / 180;
-    const startYaw = 0.18;
-    const eased = this.scrollProgress * this.scrollProgress * (3 - 2 * this.scrollProgress);
-    const target = startYaw - eased * sweep;
-    this.curRot += (target - this.curRot) * 0.08;
+    // Hold a true lateral view through the middle of the scroll.
+    const sweep = (this.props.openDegrees ?? 180) * Math.PI / 180;
+    const profile = Math.min(sweep, Math.PI / 2);
+    const ease = t => t*t*(3-2*t);
+    const t = this.scrollProgress;
+    const target = t < .4 ? -profile*ease(t/.4)
+      : t > .6 ? -profile-(sweep-profile)*ease((t-.6)/.4) : -profile;
+    this.curRot += (target - this.curRot) * .16;
     this.spine.rotation.y = this.curRot;
-    this.spine.rotation.z = Math.sin(this.scrollProgress * Math.PI) * 0.04;
+    this.spine.updateMatrixWorld();
 
     const col = this.props.spineColor ?? '#d8c39a';
     const opq = this.props.opacity ?? 1;
     const T = window.THREE;
 
-    // pick the region under the cursor off low-poly proxies
+    // Pick the visible bone under the cursor.
     if (this.raycaster && this.proxies) {
       this.raycaster.setFromCamera(this.pointer, this.camera);
       const hits = this.raycaster.intersectObjects(this.proxies, false);
@@ -581,7 +715,7 @@ class Component extends DCLogic {
     }
     this.discMat.transparent = opq < 1; this.discMat.opacity = opq;
     const showP = this.props.showProcesses ?? true;
-    for (const m of this.processMeshes) m.visible = showP;
+    for (const {mesh,full,trimmed} of this.processMeshes) mesh.geometry = showP ? full : trimmed;
     if (this.cordMesh) this.cordMesh.visible = this.props.showCord ?? true;
 
     this.renderer.render(this.scene, this.camera);

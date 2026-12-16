@@ -19,9 +19,9 @@ async function bootstrap():Promise<void>{
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const debug=new URLSearchParams(location.search).get('debug')==='true';
   const assets=await loadPortraitAssets();
-  const calibration:Calibration={parallaxStrength:.035,rimLightIntensity:.35,breathingAmplitude:.003,zoomFocalPoint:{x:.5,y:.68}};
+  const calibration:Calibration={parallaxStrength:.014,rimLightIntensity:1,breathingAmplitude:.004,zoomFocalPoint:{x:.52,y:.72}};
   let stage:PortraitStage;
-  try{stage=new PortraitStage($('#stage'),assets,calibration);}catch(error){document.documentElement.classList.remove('pf-from-spine');$('#asset-note').hidden=false;$('#asset-note').textContent='Interactive view unavailable. Visit Selected work above.';$('#enter').onclick=()=>location.assign('/portfolio.html');console.error(error);return;}
+  try{stage=new PortraitStage($('#stage'),assets,calibration);}catch(error){document.documentElement.classList.remove('pf-from-spine');$('#particle-title').innerHTML='<img src="/images/console-still.webp" alt="">';$('#asset-note').hidden=false;$('#asset-note').textContent='Interactive view unavailable. Use the button below to view the portfolio.';$('#enter').onclick=()=>location.assign('/portfolio.html');console.error(error);return;}
   $('#asset-note').hidden=!assets.fallback;
   const expressions=new ExpressionController(),title=new ParticleTitle($('#particle-title'));
   const brain=new BrainEntry($('#brain-entry'),reduced);
@@ -46,19 +46,18 @@ async function bootstrap():Promise<void>{
   const goTo=(position:number,duration?:number):void=>snap!.to(position,duration);
   $('#enter').addEventListener('click',()=>goTo(CHAPTERS.brain),options);
   $('#continue-eye').addEventListener('click',()=>goTo(CHAPTERS.eye),options);
-  $('#eye-nav').addEventListener('click',event=>{event.preventDefault();goTo(CHAPTERS.eye);},options);
   $('#back-to-brain').addEventListener('click',()=>goTo(CHAPTERS.brain),options);
-  $('[data-goto=brain]').addEventListener('click',event=>{event.preventDefault();goTo(CHAPTERS.brain);},options);
+  $('#demo-start').addEventListener('click',()=>{
+    $<HTMLDialogElement>('#demo').close();
+    goTo(CHAPTERS.brain);
+  },options);
   const contact=$<HTMLDialogElement>('#contact');
-  $('.contact-open').addEventListener('click',()=>contact.showModal(),options);
   $('.contact-close').addEventListener('click',()=>contact.close(),options);
   contact.addEventListener('click',event=>{if(event.target===contact)contact.close();},options);
   document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach(button=>button.addEventListener('click',async()=>{
     try{await navigator.clipboard.writeText(button.dataset.copy!);button.textContent='Copied';}catch{button.textContent='Select to copy';}
     setTimeout(()=>button.textContent='Copy',1800);
   },options));
-  // The silver name is drawn from a font: redraw it once the display face arrives.
-  void document.fonts.load('italic 92px "Instrument Serif"').then(()=>title.resize()).catch(()=>{});
   $('#return').addEventListener('click',()=>{goTo(0);$('#enter').focus({preventScroll:true});},options);
   window.addEventListener('resize',()=>{stage.resize();title.resize();ScrollTrigger.refresh();},options);
   let debugOutput:HTMLOutputElement|null=null;
@@ -69,10 +68,10 @@ async function bootstrap():Promise<void>{
     for(const axis of ['x','y'] as const){const label=document.createElement('label');label.textContent=`Zoom focal ${axis}`;const input=document.createElement('input');input.type='range';input.min='0';input.max='1';input.step='.001';input.value=String(calibration.zoomFocalPoint[axis]);input.addEventListener('input',()=>calibration.zoomFocalPoint[axis]=Number(input.value),options);focalInputs.push(input);label.append(input);panel.append(label);}
     for(const state of [...EXPRESSIONS,'auto'] as const){const button=document.createElement('button');button.textContent=state;button.addEventListener('click',()=>expressions.manual=state==='auto'?null:state as Expression,options);panel.append(button);}
     const copy=document.createElement('button');copy.textContent='Copy JSON';copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(JSON.stringify(calibration,null,2));copy.textContent='Copied';}catch{copy.textContent='Copy unavailable';}},options);panel.append(copy);
-    const note=document.createElement('p');note.textContent=`Click portrait to set focal point. ${assets.fallback?'Test assets: '+assets.missing.join(', '):'Real portrait assets loaded.'}`;panel.append(note);
+    const note=document.createElement('p');note.textContent=`Click portrait to set focal point. ${assets.fallback?'Missing: '+assets.missing.join(', '):'Portrait photos loaded.'}`;panel.append(note);
     $('#stage').addEventListener('click',e=>{calibration.zoomFocalPoint=stage.focalPoint(e.clientX,e.clientY);focalInputs[0].value=String(calibration.zoomFocalPoint.x);focalInputs[1].value=String(calibration.zoomFocalPoint.y);},options);
   }
-  const fading=[$('.intro'),$('.side-note'),$('.hero-bottom'),$('#asset-note')];let entered=false;
+  const fading=[$('.intro'),$('.hero-bottom'),$('#asset-note')];let entered=false;
   const tick=(time:number):void=>{
     const dt=Math.min(last?time-last:1/60,.1);last=time;lenis.raf(time*1000);
     if(arriving&&target>=landing-.01){arriving=false;sequenceProgress=target;journey=landing===CHAPTERS.eye?1:0;journeyVelocity=0;}
@@ -85,7 +84,7 @@ async function bootstrap():Promise<void>{
       journeyVelocity=(journeyVelocity-omega*step)*decay;journey=clamp01(journeyTarget+(change+step)*decay);
       if(Math.abs(journey-journeyTarget)<5e-5&&Math.abs(journeyVelocity)<1e-3){journey=journeyTarget;journeyVelocity=0;}
     }
-    const state=expressions.update(mouse.x,mouse.y,overTitle,progress,dt,time);const transition=portal.update(progress);
+    const state=expressions.update(mouse.x,mouse.y,pointer.x<-500?null:stage.look(pointer.x,pointer.y),overTitle,progress,dt,time);const transition=portal.update(progress);
     stage.update(dt,time,state,expressions.mouse,transition,reduced);eye.update(journey,dt);brain.update(progress,journey);
     $('#stage').style.opacity=String(1-smooth(.8,.96,progress));
     $('#stage').style.pointerEvents=debug&&progress<.1?'auto':'none';

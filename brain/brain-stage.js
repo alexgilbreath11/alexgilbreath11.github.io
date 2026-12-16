@@ -584,15 +584,17 @@ class BrainStage extends HTMLElement {
     });
     this._aim = this._root.rotation.y + (Math.abs(turns[0]) < Math.abs(turns[1]) ? turns[0] : turns[1]);
   }
-  /** `framing` (set by the host page) moves and scales the picture; it lets go as a journey starts. */
+  /** `framing` (set by the host page) moves and scales the picture; it lets go as a journey starts,
+      and `guestFraming` takes over where the journey ends. */
   _reframe(dt, journey) {
     if (!this.framing) return;
-    const now = this._framed || (this._framed = { ...this.framing }), ease = this._reducedMotion ? 1 : 1 - Math.exp(-dt * 5);
-    for (const key of ['x', 'y', 'zoom']) now[key] += (this.framing[key] - now[key]) * ease;
-    const w = this.clientWidth, h = this.clientHeight, hold = 1 - smooth(0, 0.16, journey), cam = this._cam;
+    const ease = this._reducedMotion ? 1 : 1 - Math.exp(-dt * 5), rest = this.guestFraming || { x: 0, y: 0, zoom: 1 };
+    const now = this._framed || (this._framed = { ...this.framing }), end = this._guestFramed || (this._guestFramed = { ...rest });
+    for (const key of ['x', 'y', 'zoom']) { now[key] += (this.framing[key] - now[key]) * ease; end[key] += (rest[key] - end[key]) * ease; }
+    const w = this.clientWidth, h = this.clientHeight, hold = 1 - smooth(0, 0.16, journey), arrived = smooth(0.9, 1, journey), cam = this._cam;
     if (!w || !h) return;
-    cam.zoom = 1 + (now.zoom - 1) * hold;
-    cam.setViewOffset(w, h, -now.x * hold * w, -now.y * hold * h, w, h);
+    cam.zoom = 1 + (now.zoom - 1) * hold + (end.zoom - 1) * arrived;
+    cam.setViewOffset(w, h, -(now.x * hold + end.x * arrived) * w, -(now.y * hold + end.y * arrived) * h, w, h);
   }
   _frameBrain() { this._cam.position.set(0.15, 0.16, 3.9); this._cam.lookAt(0, -0.03, 0); }
   _travel(journey, t) {

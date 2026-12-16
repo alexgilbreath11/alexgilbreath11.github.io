@@ -104,8 +104,8 @@ export class OpticPathway {
     const wide=3.6*scale/(HALF_FOV*camera.aspect*.94);
     const eye={x:EYE.x*scale,y:EYE.y*scale,z:EYE.z*scale};
     const key=(...values:number[]):[number,number][]=>[0,.34,.6,.7,1].map((at,i)=>[at,values[i]]);
-    this.target.set(track(key(0,-2.2*scale,eye.x+.3*radius,eye.x+.2*radius,eye.x+.06*radius),t),track(key(-.03,-.5*scale,eye.y,eye.y,eye.y),t),track(key(0,.25*scale,eye.z,eye.z,eye.z+.16*radius),t));
-    const distance=track(key(3.908,Math.max(wide,5),fit(.607,.574),fit(.607,.574),fit(.574,.607)),t);
+    this.target.set(track(key(0,-2.2*scale,eye.x+.3*radius,eye.x+.2*radius,eye.x),t),track(key(-.03,-.5*scale,eye.y,eye.y,eye.y),t),track(key(0,.25*scale,eye.z,eye.z,eye.z),t));
+    const distance=track(key(3.908,Math.max(wide,5),fit(.607,.574),fit(.607,.574),fit(.52,.56)),t); // the eye's final size: notes.css places the boxes around it
     const yaw=track(key(.0384,-.02,-.06,-.1,-1.27),t),lift=track(key(.0486,.05,.07,.08,.1),t);
     this.view.set(Math.sin(yaw)*Math.cos(lift),Math.sin(lift),Math.cos(yaw)*Math.cos(lift));
     camera.position.copy(this.target).addScaledVector(this.view,distance);camera.lookAt(this.target);camera.updateMatrixWorld();

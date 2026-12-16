@@ -2,21 +2,23 @@ import {OpticPathway} from '../eye/OpticPathway';
 import {EyeDynamics} from '../eye/EyeDynamics';
 import type {BrainEntry} from './BrainEntry';
 import {PupilPortal} from '../eye/PupilPortal';
+import {EyeNotes} from '../eye/EyeNotes';
 
 /** Grows the eye inside the brain's own scene, so scrolling travels between them. */
 export class EyeEntry {
   private pathway:OpticPathway|null=null;private dynamics:EyeDynamics;
   private loading=false;private disposed=false;private active=false;
-  private events=new AbortController();private time=0;private portal:PupilPortal;
+  private events=new AbortController();private time=0;private portal:PupilPortal;private notes:EyeNotes;
   constructor(private container:HTMLElement,private brain:BrainEntry,reduced:boolean){
     this.dynamics=new EyeDynamics(reduced);
     const options={signal:this.events.signal};
     this.portal=new PupilPortal(container,this.dynamics,reduced);
+    this.notes=new EyeNotes(container,id=>this.brain.showHighlight(id));
     const look=(event:PointerEvent):void=>{this.portal.point(event.clientX,event.clientY);if(this.active)this.dynamics.lookAt(event.clientX/innerWidth*2-1,1-event.clientY/innerHeight*2);};
     window.addEventListener('pointermove',look,options);
     container.addEventListener('pointerdown',event=>{look(event);if(!this.portal.isHovering)this.dynamics.startle();},options);
-    container.addEventListener('click',()=>this.portal.click(),options);
-    container.addEventListener('keydown',event=>{if(event.key==='Enter')this.portal.enter();},options);
+    container.addEventListener('click',()=>{this.portal.click();this.brain.closePanel();},options);
+    container.addEventListener('keydown',event=>{if(event.key==='Enter'){this.brain.closePanel();this.portal.enter();}},options);
     document.documentElement.addEventListener('pointerleave',()=>{this.dynamics.release();this.portal.leave();},options);
   }
   /** Back from the spine: fly out of the pupil. */
@@ -29,6 +31,7 @@ export class EyeEntry {
       if(this.disposed){pathway.dispose();return;}
       await this.brain.host(pathway.object,(camera,_time,journey)=>{
         const {peek,dive}=this.portal.frame(this.step,pathway,camera,this.active);
+        this.notes.show(this.active&&dive<.02);
         const gaze=this.dynamics.update(this.step,this.time);this.step=0;
         pathway.update({progress:journey,gaze,time:this.time,camera,peek,dive});
         this.container.dataset.gazeX=gaze.gazeX.toFixed(3);this.container.dataset.gazeY=gaze.gazeY.toFixed(3);
@@ -42,8 +45,8 @@ export class EyeEntry {
   update(journey:number,dt:number):void{
     if(journey>0)void this.load();
     this.time+=dt;this.step=Math.min(.1,this.step+dt);
-    this.active=journey>=.9;this.container.inert=!this.active;
+    this.active=journey>=.9;if(!this.active)this.notes.show(false);this.container.inert=!this.active;
     this.container.style.visibility=this.active?'visible':'hidden';
   }
-  dispose():void{this.disposed=true;this.events.abort();this.portal.dispose();this.pathway?.dispose();}
+  dispose():void{this.disposed=true;this.events.abort();this.portal.dispose();this.notes.dispose();this.pathway?.dispose();}
 }

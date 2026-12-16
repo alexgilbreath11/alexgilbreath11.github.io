@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {PROJECTS,REGIONS} from '../src/brain/projects';
+import {BESIDE_EYE,PROJECTS,REGIONS} from '../src/brain/projects';
 
 test('every club, role and highlight opens beside the brain',async({page})=>{
   test.setTimeout(90000);
@@ -17,11 +17,6 @@ test('every club, role and highlight opens beside the brain',async({page})=>{
       for(const link of project.links)await expect(item.locator(`a[href="${link.href}"]`)).toHaveCount(1);
     }
   }
-  for(const project of PROJECTS.filter(item=>!item.region)){
-    await page.locator(`[data-highlight=${project.id}]`).click();
-    await expect(panel.getByRole('heading',{level:3})).toHaveText(project.title);
-    expect(await panel.locator('img').evaluate(image=>(image as HTMLImageElement).decode().then(()=>true))).toBe(true);
-  }
   // The panel scrolls by itself; the page stays on the brain.
   await page.locator('[data-region=frontal]').click();
   const box=(await panel.boundingBox())!;await page.mouse.move(box.x+box.width/2,600);
@@ -31,11 +26,25 @@ test('every club, role and highlight opens beside the brain',async({page})=>{
   // Leaving the chapter puts it away.
   await page.locator('#continue-eye').click();await expect(panel).toBeHidden();
   await expect(hero).toHaveAttribute('data-journey','1.0000',{timeout:20000});
+  // Awards and certificates float around the eye, each with its title under its box.
+  for(const project of BESIDE_EYE){
+    const note=page.locator(`#eye-notes [data-highlight=${project.id}]`);
+    await expect(note.locator('strong')).toHaveText(project.badge![0]);
+    if(project.logo)expect(await note.locator('img').evaluate(image=>(image as HTMLImageElement).decode().then(()=>true))).toBe(true);
+    await note.focus();await page.keyboard.press('Enter');
+    await expect(panel.getByRole('heading',{level:3})).toHaveText(project.title);
+    // Regression: the rule that dims the site's top bar here also dimmed the panel's headers.
+    await expect.poll(()=>panel.evaluate(node=>[node,...node.querySelectorAll('*')].filter(part=>getComputedStyle(part).opacity!=='1').map(part=>`${part.tagName}.${part.className}`)),{message:`${project.id} is fully lit`}).toEqual([]);
+    for(const link of project.links)await expect(panel.locator(`a[href="${link.href}"]`)).toHaveCount(1);
+    await page.keyboard.press('Escape');await expect(panel).toBeHidden();await expect(note).toBeFocused();
+  }
+  await page.locator('#back-to-brain').click();await expect(page.locator('#eye-notes')).toBeHidden();
   expect(errors).toEqual([]);
 });
 
 // Regression: the old, larger name stayed on the GPU beside a squashed new one after a resize.
 test('resizing the window draws the name once, in proportion',async({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'}); // Holds the console still, so both pictures show one pose.
   await page.setViewportSize({width:1440,height:900});await page.goto('/');
   await expect(page.locator('#hero')).toHaveAttribute('data-expression','idle');await page.waitForTimeout(800);
   await page.setViewportSize({width:483,height:700});await page.waitForTimeout(800);

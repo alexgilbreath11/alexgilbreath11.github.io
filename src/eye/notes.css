@@ -1,0 +1,66 @@
+/* Boxes around the eye. --eye is half the eye's size on screen, muscles included: 55% of the height,
+   or 59.2% of the width when that is tighter (the last `fit` in OpticPathway). Each box is placed by the
+   top of its logo, so a pair lines up even when one label wraps. */
+#eye-notes{
+  --eye:min(27.5svh,29.6vw);--tile:clamp(64px,9.4svh,100px);--label:56px;
+  --across:min(calc(50% - 112px),calc(var(--eye)*2.05));--down:calc(var(--eye)*.62);
+  position:absolute;z-index:2;inset:0;margin:0;padding:0;list-style:none;pointer-events:none;
+  opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s,right .5s cubic-bezier(.2,.7,.2,1);
+}
+#eye-notes.shown{opacity:1;visibility:visible;transition:opacity .7s,visibility 0s,right .5s cubic-bezier(.2,.7,.2,1)}
+#eye-notes li{
+  position:absolute;width:196px;transform:translateX(-50%);
+  left:calc(50% + var(--across)*var(--x));
+  top:calc(50% + var(--down)*var(--y) - (var(--tile) + var(--label))/2);
+}
+/* The box above the eye stands on it, so its label never touches the eye. */
+#eye-notes li:first-child{top:auto;bottom:calc(50% + var(--eye) + 14px)}
+#eye-notes button{display:flex;flex-direction:column;align-items:center;width:100%;padding:0;border:0;background:none;text-align:center;pointer-events:auto;animation:noteFloat 8s ease-in-out infinite;animation-delay:var(--wait)}
+#eye-notes button:is(:hover,:focus-visible){animation-play-state:paused}
+.note-box{display:grid;place-items:center;width:var(--tile);aspect-ratio:1;margin-bottom:14px;border-radius:24%;background:#fff;box-shadow:0 0 0 1px #ffffff24,0 18px 44px #000c;transition:box-shadow .25s,transform .25s}
+.note-box img{width:68%;height:68%;object-fit:contain}
+.note-box.fills img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
+#eye-notes button:is(:hover,:focus-visible) .note-box{transform:translateY(-3px) scale(1.05);box-shadow:0 0 0 2px var(--gold),0 0 34px #d7b99038,0 22px 50px #000c}
+.note-wordmark{color:#b51b28;font-size:clamp(10px,1.6svh,16px);font-weight:700;letter-spacing:.04em}
+#eye-notes strong{font-size:16px;font-weight:600;line-height:1.25;color:var(--ink);text-wrap:balance}
+#eye-notes small{margin-top:4px;font-size:13px;line-height:1.4;color:#b3aaa8;text-wrap:balance}
+@keyframes noteFloat{0%,100%{transform:translateY(-4px)}50%{transform:translateY(4px)}}
+
+/* Wide but short windows. */
+@media(min-aspect-ratio:1/1) and (max-height:700px){
+  #eye-notes{--tile:clamp(40px,9svh,64px);--label:42px}
+  .note-box{margin-bottom:8px}
+  #eye-notes strong{font-size:13px}
+  #eye-notes small{margin-top:2px;font-size:11px}
+}
+/* Tall windows have no room beside the eye: three boxes arch over it and two sit below. */
+@media(max-aspect-ratio:1/1){
+  #eye-notes{--tile:clamp(46px,11vw,88px);--label:50px;--across:calc(50% - clamp(60px,17vw,112px));--down:calc(var(--eye)*.62 + 95px)}
+  #eye-notes li{width:min(30vw,190px)}
+  .note-box{margin-bottom:10px}
+  #eye-notes strong{font-size:clamp(12px,2.2vw,16px)}
+  #eye-notes small{margin-top:3px;font-size:clamp(11px,1.9vw,13px);line-height:1.3}
+}
+
+#eye-prompt{
+  position:absolute;bottom:clamp(57px,8svh,92px);left:50%;transform:translateX(-50%);
+  width:min(80vw,360px);margin:0;text-align:center;text-wrap:balance;
+  font:italic clamp(18px,2.4vw,29px)/1.1 var(--serif);color:var(--ink);
+  visibility:hidden;pointer-events:none;z-index:2;
+}
+#eye-notes.shown + #eye-prompt{visibility:visible}
+/* A phone on its side. */
+@media(min-aspect-ratio:1/1) and (max-height:460px){
+  #eye-notes{--tile:30px;--label:36px}
+  #eye-notes li:first-child{bottom:calc(50% + var(--eye) + 7px)}
+  .note-box{margin-bottom:5px}
+  #eye-notes strong{font-size:12px}
+  #eye-prompt{width:auto;white-space:nowrap;font-size:16px;bottom:54px}
+}
+
+/* With the detail panel open the eye shares the rest of the window; narrower ones show the panel alone. */
+#eye-chapter-controls{transition:right .5s cubic-bezier(.2,.7,.2,1)}
+#hero[data-work] :is(#eye-notes,#eye-chapter-controls){right:var(--panel)}
+#hero[data-work] #eye-prompt{visibility:hidden}
+@media(max-width:1260px){#hero[data-work] #eye-notes{opacity:0;visibility:hidden}}
+@media(prefers-reduced-motion:reduce){#eye-notes button{animation:none}#eye-notes,#eye-notes.shown{transition:none}}
