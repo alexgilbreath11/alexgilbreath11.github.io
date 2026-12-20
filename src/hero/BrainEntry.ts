@@ -2,12 +2,13 @@ import type {Object3D,PerspectiveCamera,WebGLRenderer} from 'three';
 import '../../brain/brain-stage.js';
 import { smooth } from './ZoomPortal';
 import {WorkPanel} from '../brain/WorkPanel';
+import {touchScreen} from './Swipe';
 import {REGIONS,type RegionId} from '../brain/projects';
 /** Drives the shared camera each frame; returns whether the brain is still in shot. */
 export type GuestUpdate=(camera:PerspectiveCamera,time:number,journey:number)=>boolean;
 interface Framing { x:number; y:number; zoom:number }
 interface BrainElement extends HTMLElement { autoSpin:boolean; renderingEnabled:boolean; drivenExternally:boolean; aimAtSelection:boolean; framing:Framing; guestFraming:Framing; preview:string|null; tick():void; clearSelection():void; journey:number; renderer:WebGLRenderer; host(object:Object3D,update:GuestUpdate):Promise<void> }
-const HINT='Pick a region to see the work · Drag to rotate';
+const HINT=touchScreen?'Tap a region to see the work · Drag sideways to rotate':'Pick a region to see the work · Drag to rotate';
 /** Reuses the original portfolio's interactive anatomy in the portal itself. */
 export class BrainEntry {
   private brain:BrainElement;private work:WorkPanel;private events=new AbortController();
@@ -21,7 +22,7 @@ export class BrainEntry {
       if(id){this.work.openRegion(id);this.mark(id);}else this.work.close();
       this.frame();
     });
-    this.buildList();
+    this.buildList();this.mark(null);
     const options={signal:this.events.signal};
     window.addEventListener('keydown',event=>{if(event.key==='Escape'&&!document.querySelector('dialog[open]'))this.work.close();},options);
     window.addEventListener('resize',()=>this.frame(),options);this.frame();
@@ -32,7 +33,7 @@ export class BrainEntry {
     const intro=document.createElement('div');intro.className='brain-intro';intro.innerHTML='<h2>Inside my mind</h2><p>Explore a region to discover my work.</p>';list.prepend(intro);
     list.querySelectorAll<HTMLButtonElement>('[data-region]').forEach(button=>{
       const id=button.dataset.region as RegionId,theme=document.createElement('small');theme.textContent=REGIONS[id].theme;button.append(' ',theme);button.setAttribute('aria-pressed','false');
-      for(const [type,value] of [['pointerenter',id],['pointerleave',null],['focus',id],['blur',null]] as const)button.addEventListener(type,()=>this.brain.preview=value);
+      for(const [type,value] of [['pointerenter',id],['pointerleave',null],['focus',id],['blur',null]] as const)button.addEventListener(type,()=>{if(type!=='focus'||!touchScreen)this.brain.preview=value;});
     });
   }
   private mark(id:string|null):void{
@@ -46,7 +47,7 @@ export class BrainEntry {
   private frame():void{
     const w=innerWidth,open=this.work.isOpen&&this.work.place==='brain',eyeOpen=this.work.isOpen&&!open;
     this.brain.guestFraming=!eyeOpen?{x:0,y:0,zoom:1}:w<=900?{x:0,y:-.27,zoom:.6}:{x:-Math.min(480,w*.42)/2/w,y:0,zoom:.84};
-    if(w<=900){this.brain.framing=open?{x:0,y:-.25,zoom:.66}:{x:0,y:-.02,zoom:.94};return;}
+    if(w<=900){this.brain.framing=open?{x:0,y:-.25,zoom:.66}:{x:0,y:-.02,zoom:.86};return;}
     const left=Math.min(56,Math.max(20,w*.04))+236,right=open?Math.min(480,w*.42):0,free=w-left-right;
     // 2 x .99 world units wide at 3.9 away, through a 32 degree lens.
     const across=innerHeight*1.79*.5;

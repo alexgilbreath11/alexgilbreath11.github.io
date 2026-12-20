@@ -1,4 +1,4 @@
-import {guideIcon,BLEED,Console3D,SCREEN as PANEL} from './Console3D';
+import {guideIcon,BLEED,Console3D,KEYS_PER_ROW,SCREEN as PANEL} from './Console3D';
 
 // What each key does, in the order Console3D lays them out.
 type Key=[title:string,description:string,action?:string];
@@ -30,8 +30,15 @@ export class ParticleTitle {
   private start?:number;
   private shown=home;
   private drawn='';
+  private lit=-1;
   constructor(private root:HTMLElement){
     const guide=root.parentElement?.querySelector<HTMLElement>('.key-guide');
+    const labels=guide?.querySelectorAll('dt');
+    const toggle=document.createElement('button');
+    const setGuideOpen=(open:boolean)=>{
+      guide?.classList.toggle('open',open);
+      toggle.setAttribute('aria-expanded',String(open));
+    };
     this.screen.width=SCREEN.width;this.screen.height=SCREEN.height;
     this.console=new Console3D(root.querySelector('canvas')!,this.screen);
     keys.forEach(([title,description,action],index)=>{
@@ -54,28 +61,56 @@ export class ParticleTitle {
         else if(action)document.querySelector<HTMLElement>(action)?.click();
         else this.show(this.shown[0]===title?home:[title,description]);
       };
-      const label=guide?.querySelectorAll('dt')[index];
+      const label=labels?.[index];
       if(label){
         const shortcut=document.createElement('button');
         shortcut.type='button';
         shortcut.setAttribute('aria-label',title);
         shortcut.append(guideIcon(index));
-        shortcut.onclick=()=>button.click();
+        shortcut.onclick=()=>{
+          if(guide?.classList.contains('open')){
+            setGuideOpen(false);
+            toggle.focus({preventScroll:true});
+          }
+          button.click();
+        };
         label.prepend(shortcut);
       }
       this.buttons.push(button);root.append(button);
     });
+    if(guide){
+      // Phones fold the guide away behind this button; it is hidden everywhere else.
+      toggle.type='button';toggle.className='guide-toggle';toggle.textContent='Keyboard guide';
+      toggle.setAttribute('aria-controls','guide-keys');
+      setGuideOpen(false);
+      toggle.onclick=()=>setGuideOpen(!guide.classList.contains('open'));
+      guide.append(toggle);
+    }
     this.resize();
   }
   resize(){
     const {clientWidth:w,clientHeight:h}=this.root,span=1+BLEED*2;
     this.console.resize(w*span,h*span);
+    const bounds=this.buttons.map((_,index)=>this.console.bounds(index));
+    const upper=bounds.slice(0,KEYS_PER_ROW),lower=bounds.slice(KEYS_PER_ROW);
+    const rowBoundary=(Math.max(...upper.map(key=>key.top+key.height))+Math.min(...lower.map(key=>key.top)))/2;
+    const percent=(value:number)=>(value*100).toFixed(2)+'%';
     this.buttons.forEach((button,index)=>{
-      const at=this.console.bounds(index),percent=(value:number)=>(value*100).toFixed(2)+'%';
+      const at=bounds[index],row=index<KEYS_PER_ROW?upper:lower;
+      const column=index%KEYS_PER_ROW,previous=row[column-1],next=row[column+1];
       Object.assign(button.style,{left:percent(at.left*span-BLEED),top:percent(at.top*span-BLEED),width:percent(at.width*span),height:percent(at.height*span)});
+      // Adjacent touch areas meet between caps. The outer edges have room for extra padding.
+      const right=at.left+at.width,bottom=at.top+at.height;
+      const outerInset=-8;
+      const leftInset=previous?(previous.left+previous.width-at.left)*span*w/2:outerInset;
+      const rightInset=next?(right-next.left)*span*w/2:outerInset;
+      const topInset=row===lower?(rowBoundary-at.top)*span*h:outerInset;
+      const bottomInset=row===upper?(bottom-rowBoundary)*span*h:outerInset;
+      button.style.setProperty('--key-touch-inset',`${topInset}px ${rightInset}px ${bottomInset}px ${leftInset}px`);
     });
   }
-  update(dt:number,time:number,progress:number,pointer:{x:number;y:number},reduced:boolean){
+  update(dt:number,time:number,progress:number,pointer:{x:number;y:number},reduced:boolean,finger=false){
+    this.touch(finger&&progress<.01?pointer:null);
     if(progress>.23)return; // Faded out: leave the graphics card to the brain.
     if(this.start!==undefined&&this.shown!==home&&time-this.start>MESSAGE_SECONDS)this.show(home);
     this.start??=time+(this.drawn?0:.45);
@@ -87,6 +122,15 @@ export class ParticleTitle {
     this.root.dataset.phase=count===typed.length?'complete':'revealing';
     const inside=pointer.x>-1000;
     this.console.update(dt,time,{x:inside?pointer.x/innerWidth*2-1:0,y:inside?1-pointer.y/innerHeight*2:0},reduced);
+  }
+  /** The key under a finger rises as the finger slides over the keyboard. */
+  private touch(at:{x:number;y:number}|null){
+    const button=at?document.elementFromPoint(at.x,at.y):null;
+    const lit=button instanceof HTMLButtonElement?this.buttons.indexOf(button):-1;
+    if(lit===this.lit)return;
+    if(this.lit>=0)this.console.hover(this.lit,false);
+    if(lit>=0)this.console.hover(lit,true);
+    this.lit=lit;
   }
   /** Types a message onto the screen from its first letter. */
   private show(message:string[]){this.shown=message;this.start=undefined;}

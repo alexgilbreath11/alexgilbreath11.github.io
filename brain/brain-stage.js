@@ -250,9 +250,12 @@ class BrainStage extends HTMLElement {
     this._ndc = new THREE.Vector2(-2, -2);
     this._pick = Object.values(this._regionMeshes).flat();
     this._onMove = e => {
+      if (e.isPrimary === false) return;
       if(this._motionPoint&&Math.hypot(e.clientX-this._motionPoint.x,e.clientY-this._motionPoint.y)>.5)this._lastMotion=performance.now();
       this._motionPoint={x:e.clientX,y:e.clientY};
-      if (this._dragging) {
+      // A resting finger trembles: only start turning the brain once it clearly moves.
+      const still = this._finger && Math.hypot(e.clientX - this._downX, e.clientY - this._downY) < 10 && !this._dragDistance;
+      if (this._dragging && !still) {
         const dx = e.clientX - this._lastX, dy = e.clientY - this._lastY;
         this._dragDistance += Math.abs(dx) + Math.abs(dy);
         this._aim = undefined; this._root.rotation.y += dx * 0.006;
@@ -269,17 +272,20 @@ class BrainStage extends HTMLElement {
     this._onClick = e => {
       if (this._dragDistance > 5) return;
       this._onMove(e);
-      this._ray.setFromCamera(this._ndc, this._cam);
-      const hit = this._ray.intersectObjects(this._pick, false)[0];
-      this._setHover(hit ? hit.object.userData.region : null);
-      if (this._hover) this.selectRegion(this._hover);
+      const region = this._regionNear(e.clientX, e.clientY, this._finger ? [0, 10, 20] : [0]);
+      // A lifted finger is not hovering over anything.
+      if (this._finger) this._onLeave(); else this._setHover(region);
+      if (region) this.selectRegion(region);
       else this.clearSelection();
     };
     renderer.domElement.style.touchAction = 'pan-y';
     this.addEventListener('pointerdown', e => {
+      if (!e.isPrimary) return;
+      this._finger = e.pointerType !== 'mouse'; this._downX = e.clientX; this._downY = e.clientY;
       this._dragging = true; this._dragDistance = 0;
       this._lastX = e.clientX; this._lastY = e.clientY;
       this.setPointerCapture(e.pointerId);
+      if (this._finger) this._onMove(e); // light up the region under the finger at once
     });
     const endDrag = () => { this._dragging = false; };
     this.addEventListener('pointerup', endDrag);
@@ -338,6 +344,18 @@ class BrainStage extends HTMLElement {
 
   /** The region being shown: pointed at in the list, else chosen, else under the pointer. */
   _focused() { return this.preview || this._selected || this._hover; }
+
+  /** The region at a point on screen, or the closest one within the given distances in pixels. */
+  _regionNear(x, y, reaches) {
+    const r = this.getBoundingClientRect(), at = new THREE.Vector2();
+    for (const reach of reaches) for (let i = 0; i < (reach ? 8 : 1); i++) {
+      const px = x + Math.cos(i * Math.PI / 4) * reach, py = y + Math.sin(i * Math.PI / 4) * reach;
+      this._ray.setFromCamera(at.set((px - r.left) / r.width * 2 - 1, 1 - (py - r.top) / r.height * 2), this._cam);
+      const hit = this._ray.intersectObjects(this._pick, false)[0];
+      if (hit) return hit.object.userData.region;
+    }
+    return null;
+  }
 
   _setHover(id) {
     if (this._hover === id) return;
@@ -402,7 +420,7 @@ class BrainStage extends HTMLElement {
   _updateLabels(dt) {
     if (!this._labels) return;
     // Too narrow for labels beside the brain; the region buttons name them instead.
-    this._svg.style.display = this.framing && this.clientWidth < 700 ? 'none' : '';
+    this._svg.style.display = this.framing && this.clientWidth <= 900 ? 'none' : '';
     if (this._svg.style.display) return;
     const w = this.clientWidth, h = this.clientHeight;
     // Labels grow with big screens, in step with the page's own type (1440 × 900 is 1×).

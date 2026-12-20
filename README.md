@@ -14,6 +14,13 @@ the cursor in eight directions, and looks straight ahead while the cursor is on 
 (or use **Back to the surface**) to restore the hero. The original portfolio is
 preserved at `/portfolio.html`, including the brain, projects, résumé and links.
 
+## Phones and iPads
+
+The face, the eye and the keyboard follow a finger, and sideways drags turn the brain and the
+spine. A quick, mostly vertical swipe moves one chapter: up goes deeper, down goes back. Slow or
+curved drags never change chapter; the thresholds live in `src/hero/Swipe.ts`. Touch layout is in
+`src/touch.css`, and `tests/touch.spec.ts` covers the gestures at phone and iPad sizes.
+
 ## Portrait assets
 
 Eleven photos in `public/images/portrait` (and half-size copies in `small/` for phones):

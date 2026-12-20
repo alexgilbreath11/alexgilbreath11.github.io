@@ -73,7 +73,23 @@ export class WorkPanel{
     const close=el('button','work-close','×');close.type='button';close.setAttribute('aria-label','Close');close.addEventListener('click',()=>this.close());
     const head=el('header','work-head'),names=el('div');names.append(this.kicker,this.title,this.note);head.append(names,close);
     this.body.tabIndex=0;this.body.setAttribute('role','region');this.body.setAttribute('aria-labelledby','work-title');
-    this.panel.append(head,this.body);hero.append(this.panel);
+    this.panel.append(head,this.body);hero.append(this.panel);this.draggable(head);
+  }
+  /** The header follows a finger: pull the sheet down, or the side panel right, to put it away. */
+  private draggable(head:HTMLElement):void{
+    let from:{x:number;y:number;time:number}|null=null,pulled=0;
+    const sheet=():boolean=>innerWidth<=900,reset=():void=>{from=null;pulled=0;this.panel.style.transition=this.panel.style.transform='';};
+    head.addEventListener('pointerdown',event=>{if(event.pointerType!=='mouse'&&event.isPrimary&&!(event.target as Element).closest('button'))from={x:event.clientX,y:event.clientY,time:event.timeStamp};});
+    head.addEventListener('pointermove',event=>{
+      if(!from||!event.isPrimary)return;
+      pulled=Math.max(0,sheet()?event.clientY-from.y:event.clientX-from.x);
+      this.panel.style.transition='none';this.panel.style.transform=sheet()?`translateY(${pulled}px)`:`translateX(${pulled}px)`;
+    });
+    head.addEventListener('pointerup',event=>{
+      if(!from||!event.isPrimary)return;
+      const away=pulled>110||(pulled>30&&pulled/Math.max(1,event.timeStamp-from.time)>.5);reset();if(away)this.close();
+    });
+    head.addEventListener('pointercancel',reset);
   }
   get isOpen():boolean{return this.shown;}
   openRegion(id:RegionId):void{

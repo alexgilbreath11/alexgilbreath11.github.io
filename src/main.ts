@@ -9,7 +9,9 @@ import {EyeEntry} from './hero/EyeEntry';
 import {BrainEntry} from './hero/BrainEntry';
 import {ParticleTitle} from './hero/ParticleTitle';
 import {ChapterSnap} from './hero/ChapterSnap';
+import {Swipe,touchScreen} from './hero/Swipe';
 import {ZoomPortal,onPhaseTwoProgress,clamp01,smooth} from './hero/ZoomPortal';
+import './touch.css'; // last, over the chapters' own styles
 export {onPhaseTwoProgress};
 /** Fractions of the page's scroll: portrait, brain at rest, flight along the optic nerve, eye at rest. */
 // Stops sit right where each animation ends, so a gesture never waits through dead scroll.
@@ -31,18 +33,39 @@ async function bootstrap():Promise<void>{
   gsap.registerPlugin(ScrollTrigger);
   let snap:ChapterSnap|null=null;
   const lenis=new Lenis({lerp:reduced?1:.085,smoothWheel:!reduced,virtualScroll:data=>snap?snap.gesture(data as never):true});lenis.on('scroll',ScrollTrigger.update);
-  let journey=0,journeyVelocity=0,target=0,sequenceProgress=0,progress=0,last=0,overTitle=false;
+  let journey=0,journeyVelocity=0,target=0,sequenceProgress=0,progress=0,last=0,overTitle=false,finger=false,letGoAt=0;
   // `/#eye` and `/#brain` (links on the spine page) land straight on that chapter.
   const landing=location.hash==='#eye'?CHAPTERS.eye:location.hash==='#brain'?CHAPTERS.brain:0;let arriving=landing>0;
   const pointer={x:-1000,y:-1000},mouse={x:0,y:0};
   const trigger=ScrollTrigger.create({trigger:'#phase-one',start:'top top',end:'bottom bottom',onUpdate:self=>target=self.progress});
   const events=new AbortController(),options={signal:events.signal};
-  window.addEventListener('pointermove',e=>{pointer.x=e.clientX;pointer.y=e.clientY;mouse.x=e.clientX/innerWidth*2-1;mouse.y=1-e.clientY/innerHeight*2;},options);
-  document.documentElement.addEventListener('pointerleave',()=>{mouse.x=0;mouse.y=0;pointer.x=-1000;pointer.y=-1000;overTitle=false;},options);
-  $('#particle-title').addEventListener('pointerenter',()=>overTitle=true,options);$('#particle-title').addEventListener('pointerleave',()=>overTitle=false,options);
+  const titleBox=$('#particle-title');
+  const follow=(e:PointerEvent):void=>{
+    if(!e.isPrimary)return;
+    pointer.x=e.clientX;pointer.y=e.clientY;mouse.x=e.clientX/innerWidth*2-1;mouse.y=1-e.clientY/innerHeight*2;letGoAt=0;
+    if(e.pointerType==='mouse'){finger=false;return;}
+    // A touch stays tied to whatever it started on, so ask where the finger really is.
+    finger=true;const box=titleBox.getBoundingClientRect();
+    overTitle=e.clientX>=box.left&&e.clientX<=box.right&&e.clientY>=box.top&&e.clientY<=box.bottom;
+  };
+  const letGo=():void=>{mouse.x=0;mouse.y=0;pointer.x=-1000;pointer.y=-1000;overTitle=false;letGoAt=0;};
+  window.addEventListener('pointermove',follow,options);window.addEventListener('pointerdown',follow,options);
+  // A lifted finger is still looked at for a moment, so even a tap earns a glance.
+  for(const type of ['pointerup','pointercancel'] as const)window.addEventListener(type,e=>{if(e.pointerType!=='mouse'&&e.isPrimary){finger=false;letGoAt=performance.now()+900;}},options);
+  document.documentElement.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')letGo();},options);
+  titleBox.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')overTitle=true;},options);titleBox.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')overTitle=false;},options);
   // Each scroll gesture moves one chapter: portrait, then brain, then the flight along the nerve to the eye.
   snap=new ChapterSnap(lenis,[0,CHAPTERS.brain,CHAPTERS.eye],()=>({start:trigger.start,end:trigger.end}),reduced);
   window.addEventListener('keydown',snap.key,options);
+  new Swipe(snap.swipe,events.signal);
+  if(touchScreen)$('.scroll-invitation').textContent='or swipe up';
+  const zoomed=():boolean=>(window.visualViewport?.scale??1)>1.02;
+  let lifted=0;
+  const settle=():void=>{clearTimeout(lifted);lifted=window.setTimeout(()=>{if(!zoomed())snap!.settle();},300);};
+  window.addEventListener('touchstart',()=>clearTimeout(lifted),{...options,passive:true});
+  window.addEventListener('touchend',e=>{if(!e.touches.length)settle();},{...options,passive:true});
+  // Zoomed in with two fingers, one finger has to be able to move around the page again.
+  window.visualViewport?.addEventListener('resize',()=>{if(document.documentElement.classList.toggle('zoomed',zoomed()))clearTimeout(lifted);},options);
   const goTo=(position:number,duration?:number):void=>snap!.to(position,duration);
   $('#enter').addEventListener('click',()=>goTo(CHAPTERS.brain),options);
   $('#continue-eye').addEventListener('click',()=>goTo(CHAPTERS.eye),options);
@@ -59,7 +82,9 @@ async function bootstrap():Promise<void>{
     setTimeout(()=>button.textContent='Copy',1800);
   },options));
   $('#return').addEventListener('click',()=>{goTo(0);$('#enter').focus({preventScroll:true});},options);
-  window.addEventListener('resize',()=>{stage.resize();title.resize();ScrollTrigger.refresh();},options);
+  const resize=():void=>{stage.resize();title.resize();snap!.resized(()=>ScrollTrigger.refresh());};
+  window.addEventListener('resize',resize,options);
+  window.addEventListener('orientationchange',()=>setTimeout(resize,350),options); // iPadOS settles its layout late.
   let debugOutput:HTMLOutputElement|null=null;
   if(debug){
     const panel=document.createElement('aside');panel.id='debug';panel.setAttribute('aria-label','Portrait calibration');panel.innerHTML='<strong>Portrait calibration</strong><output></output>';document.body.append(panel);debugOutput=panel.querySelector('output');
@@ -73,7 +98,8 @@ async function bootstrap():Promise<void>{
   }
   const fading=[$('.intro'),$('.hero-bottom'),$('#asset-note')];let entered=false;
   const tick=(time:number):void=>{
-    const dt=Math.min(last?time-last:1/60,.1);last=time;lenis.raf(time*1000);
+    const dt=Math.min(last?time-last:1/60,.1);last=time;lenis.raf(time*1000);snap!.track();
+    if(letGoAt&&performance.now()>letGoAt)letGo();
     if(arriving&&target>=landing-.01){arriving=false;sequenceProgress=target;journey=landing===CHAPTERS.eye?1:0;journeyVelocity=0;}
     sequenceProgress=reduced?target:sequenceProgress+(target-sequenceProgress)*(1-Math.exp(-10*dt));if(Math.abs(target-sequenceProgress)<.0001)sequenceProgress=target;sequenceProgress=clamp01(sequenceProgress);
     progress=clamp01(sequenceProgress/CHAPTERS.portraitEnd);
@@ -88,7 +114,7 @@ async function bootstrap():Promise<void>{
     stage.update(dt,time,state,expressions.mouse,transition,reduced);eye.update(journey,dt);brain.update(progress,journey);
     $('#stage').style.opacity=String(1-smooth(.8,.96,progress));
     $('#stage').style.pointerEvents=debug&&progress<.1?'auto':'none';
-    title.update(dt,time,progress,pointer,reduced);
+    title.update(dt,time,progress,pointer,reduced,finger);
     for(const element of fading){element.style.opacity=String(1-smooth(.03,.22,progress));element.inert=progress>.2;}
     const inPortal=progress>=.9&&journey<.04;if(inPortal!==entered){entered=inPortal;$('#portal-end').hidden=!entered;if(entered&&document.activeElement===$('#enter'))$('#continue-eye').focus({preventScroll:true});}
     if(journey>=.95&&$('#eye-chapter-controls').hidden&&document.activeElement===$('#continue-eye'))$('#eye-entry').focus({preventScroll:true});

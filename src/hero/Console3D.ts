@@ -31,9 +31,10 @@ export const SCREEN={w:10.7,h:3.5,y:2.81};
 const CAP_BASE=-.46,CAP_TALL=.98;
 /** The canvas reaches past its box by this fraction on each side, so tilting never clips the shells. */
 export const BLEED=.08;
+export const KEYS_PER_ROW=5;
 
 const SLOTS:Slot[]=[
-  ...[0,1,2,3,4].map(i=>({x:(i-2)*2.24,y:ROWS[0].y,w:1.93,h:1.96})),
+  ...Array.from({length:KEYS_PER_ROW},(_,i)=>({x:(i-2)*2.24,y:ROWS[0].y,w:1.93,h:1.96})),
   ...[0,1,2,3].map(i=>({x:-4.85+i*1.68,y:ROWS[1].y,w:1.45,h:1.66})),
   {x:3.37,y:ROWS[1].y,w:4.4,h:1.66}
 ];

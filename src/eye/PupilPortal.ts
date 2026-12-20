@@ -8,6 +8,7 @@ const SPINE='/spine/Spine.dc.html';
  * through the pupil and on to the spine page.
  */
 export class PupilPortal {
+  private hit:((x:number,y:number)=>boolean)|null=null;private aimed=false;
   private pointer:{x:number;y:number}|null=null;private hovering=false;private diving=false;private emerging=false;private left=false;
   private peek=0;private dive=0;private veil:HTMLDivElement;
   constructor(private host:HTMLElement,private dynamics:EyeDynamics,private reduced:boolean){
@@ -20,8 +21,17 @@ export class PupilPortal {
   get isHovering():boolean{return this.hovering;}
   point(x:number,y:number):void{this.pointer={x,y};}
   leave():void{this.pointer=null;}
+  /** A finger has no hover, and the eye turns toward it, so remember what it came down on. It covers more than a cursor. */
+  touch(x:number,y:number):boolean{
+    this.aimed=this.hitNear(x,y);return this.aimed;
+  }
+  private hitNear(x:number,y:number):boolean{
+    if(!this.hit)return false;if(this.hit(x,y))return true;
+    for(const reach of [12,24])for(let i=0;i<8;i++)if(this.hit(x+Math.cos(i*Math.PI/4)*reach,y+Math.sin(i*Math.PI/4)*reach))return true;
+    return false;
+  }
   /** A click: only enters when it lands on the pupil. */
-  click():boolean{if(!this.hovering||this.diving)return false;this.diving=true;return true;}
+  click(finger=false):boolean{if(!(finger?this.aimed:this.hovering)||this.diving)return false;this.diving=true;return true;}
   /** The keyboard route in, from anywhere on the eye. */
   enter():void{this.diving=true;}
   /** Arriving back from the spine: start inside the pupil, behind the veil, and pull back out. */
@@ -30,7 +40,9 @@ export class PupilPortal {
   cancel():void{this.reset();}
   private reset():void{this.emerging=false;this.diving=false;this.left=false;this.dive=0;this.peek=0;this.veil.style.opacity='0';}
   frame(dt:number,pathway:OpticPathway,camera:PerspectiveCamera,enabled:boolean):{peek:number;dive:number}{
-    const over=enabled&&!this.diving&&this.pointer!==null&&pathway.pupilAt(this.pointer.x/innerWidth*2-1,1-this.pointer.y/innerHeight*2,camera);
+    const box=this.host.getBoundingClientRect();
+    this.hit=enabled?(x,y)=>pathway.pupilAt((x-box.left)/box.width*2-1,1-(y-box.top)/box.height*2,camera):null;
+    const over=enabled&&!this.diving&&this.pointer!==null&&this.hit!(this.pointer.x,this.pointer.y);
     if(over!==this.hovering){this.hovering=over;this.host.style.cursor=over?'pointer':'';this.host.dataset.pupilHover=String(over);}
     this.dynamics.fixate=over||this.diving||this.emerging; // hold still while being looked into
     const want=over||this.diving||this.emerging?1:0;
@@ -50,7 +62,7 @@ export class PupilPortal {
       }
     }
     const screen=pathway.pupilOnScreen(camera);
-    this.host.dataset.pupilX=String(Math.round((screen.x*.5+.5)*innerWidth));this.host.dataset.pupilY=String(Math.round((.5-screen.y*.5)*innerHeight));
+    this.host.dataset.pupilX=String(Math.round(box.left+(screen.x*.5+.5)*box.width));this.host.dataset.pupilY=String(Math.round(box.top+(.5-screen.y*.5)*box.height));
     return {peek:this.peek,dive:this.reduced?0:this.dive};
   }
   dispose():void{this.veil.remove();}

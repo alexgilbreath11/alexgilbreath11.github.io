@@ -1,0 +1,77 @@
+/* Phones and tablets. The page never scrolls natively: src/hero/Swipe.ts reads swipes, and everything
+   else on the hero follows the finger. Only the lists that scroll on their own keep the browser's panning. */
+html{overscroll-behavior:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+#hero,#hero :is(#particle-title,#eye-entry,brain-stage,brain-stage canvas){touch-action:pinch-zoom!important}
+#hero .key-guide dl,#hero .work-body{touch-action:pan-y pinch-zoom}
+#hero .brain-controls{touch-action:pan-x pinch-zoom!important}
+html.zoomed :is(#hero,#hero *){touch-action:auto!important}
+.guide-toggle{display:none}
+
+@media(pointer:coarse){
+  /* Dragging a finger over the page must not select text or lift images. */
+  #hero{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+  #hero .work-body{-webkit-user-select:text;user-select:text}
+  /* Every key reaches halfway to its neighbours. */
+  #particle-title button::after{content:"";position:absolute;inset:var(--key-touch-inset)}
+  /* A whole row of the guide is the button. */
+  .key-guide dl div{position:relative;min-height:44px}
+  .key-guide dt button::after{content:"";position:absolute;inset:0}
+  #enter{min-height:48px}
+  .scroll-invitation{font-size:16px}
+  #portal-end{gap:0}
+  #portal-end #brain-region{font-size:13px;margin-bottom:6px}
+  #continue-eye,#return,#back-to-brain,#eye-chapter-controls a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;font-size:14px}
+  #eye-chapter-controls{bottom:12px;gap:8px}
+  #brain-entry .brain-controls :is(button,.motion){min-height:44px}
+  .work-close,.contact-close{width:44px;height:44px}
+  .work-links a{display:inline-flex;align-items:center;min-height:44px}
+  #demo-start{min-height:48px;padding:10px 24px}
+}
+/* A finger leaves :hover behind after it lifts; only a real cursor should light these up. */
+@media(hover:none){
+  #brain-entry .brain-controls button:hover:not([aria-pressed=true]){color:var(--ink);border-color:#ffffff2e}
+  #eye-notes button:hover:not(:focus-visible) .note-box{transform:none;box-shadow:0 0 0 1px #ffffff24,0 18px 44px #000c}
+}
+@media(pointer:coarse) and (min-width:901px){#brain-entry .brain-controls button:hover:not([aria-pressed=true]){padding-left:0}}
+/* The sheet's handle. */
+@media(pointer:coarse) and (max-width:900px){
+  .work-head{position:relative;padding-top:30px}
+  .work-head::before{content:"";position:absolute;top:10px;left:50%;width:44px;height:4px;margin-left:-22px;border-radius:4px;background:#ffffff40}
+}
+
+/* Phones get a collapsible guide with full-size rows in either orientation. */
+@media(max-width:600px) and (orientation:portrait), (pointer:coarse) and (orientation:landscape) and (max-height:460px){
+  .key-guide{position:fixed;left:16px;right:16px;bottom:calc(4.5svh + 64px);top:auto;width:min(400px,calc(100% - 32px));padding:0;background:none;border:0;transform:none}
+  .key-guide>h2,.key-guide>dl{display:none}
+  .key-guide.open{padding:12px 14px;background:#100d15f5;border:1px solid var(--line)}
+  .key-guide.open>h2,.key-guide.open>dl{display:block}
+  .key-guide dl{max-height:44svh}
+  .key-guide dl div{grid-template-columns:118px 1fr;font-size:13px}
+  .guide-toggle{display:block;position:fixed;left:16px;bottom:4.5svh;min-height:48px;padding:0 16px;border:1px solid #ffffff38;border-radius:40px;background:#0b090ccc;font-size:12px;color:var(--ink)}
+}
+@media(max-width:600px) and (orientation:portrait){
+  .intro{top:max(20px,4svh)}
+  #particle-title{width:min(98vw,64svh);margin:auto}
+  .hero-bottom{left:16px;right:16px;justify-items:end;bottom:4.5svh;pointer-events:none}
+  .hero-bottom button{pointer-events:auto}
+  .cta{flex-direction:column-reverse;position:relative}
+  .scroll-invitation{position:absolute;bottom:calc(100% + 8px);white-space:nowrap}
+}
+@media(max-aspect-ratio:1/1){#eye-notes li:first-child{bottom:calc(50% + var(--eye) + 24px)}}
+/* The shortest phones: the lower pair tucks in beside the eye so the prompt gets a line of its own. */
+@media(max-width:600px) and (orientation:portrait) and (max-height:620px){
+  #eye-notes li:nth-child(n+4){margin-top:-30px}
+  #eye-prompt{width:auto;white-space:nowrap;font-size:16px;bottom:54px}
+}
+/* A phone on its side has room for a wider keyboard and the regions above the brain. */
+@media(pointer:coarse) and (orientation:landscape) and (max-height:460px){
+  .intro{top:10px}
+  #particle-title{width:86svh;margin:auto}
+  .key-guide{top:68px;bottom:auto;width:min(320px,calc(100% - 32px))}
+  .guide-toggle{top:12px;bottom:auto}
+  #portal-end #brain-region{display:none}
+  #brain-entry .brain-controls{top:6px}
+  #portal-end{bottom:4px;flex-direction:row}
+  .work-panel{height:88svh}
+  .work-head{padding:22px 20px 10px}
+}
